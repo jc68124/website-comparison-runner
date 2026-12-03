@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { defaultProfile, planProfile, type Profile, type CaseResult } from '../../../packages/core/src/profiles'
+import { defaultProfile, planProfile, type Profile, type CaseResult } from '../../packages/core/src/profiles'
 function loadProfiles():Profile[]{try{const data=JSON.parse(localStorage.getItem('profiles')??'[]');return Array.isArray(data)?data:[]}catch{return []}}
 export function ProfilesPanel(){
   const [saved,setSaved]=useState(loadProfiles)
