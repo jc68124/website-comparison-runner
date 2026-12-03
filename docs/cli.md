@@ -17,3 +17,6 @@ Run the CLI as a separate job after deployment, then upload comparison-results a
 Keep existing Cypress suites independent. A Cypress Node task or CI step can invoke the CLI with a fixed profile path and inspect its exit code, or call it as a separate command before or after functional tests. Do not pass arbitrary browser-supplied shell commands into cy.task. This is an integration recipe, not a published Cypress plugin.
 
 The CLI requires Node and project dependencies today; desktop installations are standalone. A separate npm CLI distribution is future work.
+
+
+Optional profile `browserPairs`: `[{"reference":"chromium","target":"firefox"},{"reference":"chromium","target":"webkit"}]`. Each URL pair runs against every selected browser pair; identical reference browsers share the reference capture. Install managed browsers with `pnpm browser:install chromium firefox webkit`. System Chrome/Edge must already be installed. Browser identity is recorded in JSON and HTML results. Old profiles default to Chromium.
