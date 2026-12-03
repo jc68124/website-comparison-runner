@@ -28,4 +28,6 @@ export interface DomNode { path: string; tag: string; text: string; attributes: 
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
 
 export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; dimensionsChanged:boolean }
-export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; warnings:string[] }
+export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
+
+export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string }
