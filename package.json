@@ -21,7 +21,9 @@
     "build:cli": "esbuild packages/core/src/cli.ts --bundle --platform=node --target=node24 --format=cjs --external:playwright --external:pngjs --outfile=out/cli.cjs",
     "package:win:dev": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=normal --config.nsis.differentialPackage=false",
     "browser:smoke": "node scripts/smoke-browser.mjs",
-    "package:win:fast": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=store --config.nsis.differentialPackage=false"
+    "package:win:fast": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=store --config.nsis.differentialPackage=false",
+    "changeset": "changeset",
+    "version-packages": "changeset version"
   },
   "dependencies": {
     "playwright": "^1.56.1",

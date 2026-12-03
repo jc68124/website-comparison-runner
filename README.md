@@ -29,3 +29,7 @@ Windows x64 per-user NSIS installers are written to `release/`. PR CI uploads a 
 Snapshots and settings must remain outside application binaries. Captures are
 immutable; comparisons reference capture IDs. Never commit credentials or captured
 website data. Only compare sites you are authorised to test.
+
+## Releases
+
+Use `pnpm changeset` to record user-facing changes. Merge the generated version PR to build and publish a versioned Windows installer on GitHub. See [release documentation](docs/releases.md). The project is not published to npm.
