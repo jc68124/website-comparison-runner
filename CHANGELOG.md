@@ -1,5 +1,15 @@
 # website-comparison-runner
 
+## 0.5.0
+
+### Minor Changes
+
+- 3feb844: Simplify single-browser collection result labels, reuse isolated browser contexts, parallelize image and DOM comparison in worker threads, defer diff image encoding until inspection, and increase configurable collection concurrency.
+
+### Patch Changes
+
+- ca0930c: Automatically append a blank paired-URL editor row, ignore empty rows when saving or running collections, and show actionable field validation near the collection controls.
+
 ## 0.4.0
 
 ### Minor Changes
