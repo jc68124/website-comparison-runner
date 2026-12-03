@@ -10,7 +10,7 @@ When a feature is merged, the release workflow validates master and the Changese
 
 GitHub Actions must be allowed to create pull requests in repository Settings → Actions → General. Version PRs made using GITHUB_TOKEN may not trigger PR CI; manually run CI against the version branch if necessary. The subsequent master validation is mandatory. Both private and public repositories can host releases. A private release requires an authorised GitHub account to download; no repository token is embedded in the executable.
 
-Automatic installation remains disabled unless a Windows signing publisher is explicitly configured. Current installers are unsigned; users must download and install manually until signing is configured and the update path verified. Public releases will become accessible without authentication when the repository is made public.
+Installed Windows builds check the public GitHub release feed on startup and every four hours, download available stable updates through electron-updater, and offer Restart and install in the application. Its checksum and configured publisher checks remain enabled; unsigned releases require explicit confirmation before execution and never install silently on exit. Signed builds with a configured publisher can install on normal exit when no capture or browser operation is active. Portable and development builds do not auto-update. Existing versions without this feature require a one-time manual upgrade. Windows SmartScreen may still warn about unsigned installers.
 
 Previously downloaded portable executables keep their separate data directory. Existing portable snapshots and profiles are not automatically migrated.
 

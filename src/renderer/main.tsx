@@ -9,7 +9,8 @@ import { ColourTolerance } from './ColourTolerance'
 import { BrowserSelect } from './BrowserSelect'
 import type { BrowserId } from '../../packages/core/src/browsers'
 import { BrowserPanel } from './BrowserPanel'
-import { UpdatePanel } from './UpdatePanel'
+import { distributionLabels,platformLabels } from '../../packages/core/src/presentation'
+import { UpdatePanel,useUpdateStatus } from './UpdatePanel'
 import { HistoryPanel } from './HistoryPanel'
 import { ProfilesPanel } from './ProfilesPanel'
 
@@ -29,6 +30,7 @@ function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
 }
 
 function App() {
+  const {status:update}=useUpdateStatus()
   const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
   const [referenceBrowser,setReferenceBrowser]=useState<BrowserId>('chromium')
@@ -61,7 +63,8 @@ function App() {
   return <div className="min-h-screen">
     <nav className="toolbar" aria-label="Workspace"><Logo/>
       {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
-      <span className="ml-auto text-xs text-zinc-500">{info?.version?'v'+info.version:'Local workspace'}</span>
+      {(update?.state==='available'||update?.state==='downloading'||update?.state==='downloaded')&&<button type="button" className="btn btn-outline btn-small ml-auto" disabled={busy} onClick={()=>setTab('settings')}>{update.state==='downloaded'?'Update ready · Restart and install':update.state==='downloading'?'Downloading update'+(update.percent===undefined?'…':' · '+Math.round(update.percent)+'%'):'Update available'}{update.version?' · Version '+update.version:''}</button>}
+      <span className={'text-xs text-zinc-500 '+(update&&['available','downloading','downloaded'].includes(update.state)?'':'ml-auto')}>{info?.version?'Version '+info.version:'Local workspace'}</span>
     </nav>
     <main className="mx-auto max-w-[1800px] space-y-2 px-2 py-2">
       {tab==='quick'&&<>
@@ -83,7 +86,7 @@ function App() {
       </>}
       {tab==='profiles'&&<ProfilesPanel/>}
       {tab==='history'&&<HistoryPanel/>}
-      {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><BrowserPanel/><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{info.portable?'Portable':'Installed / development'}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
+      {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><BrowserPanel/><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{platformLabels[info.platform]??info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{distributionLabels[info.distribution]}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
     </main>
   </div>
 }

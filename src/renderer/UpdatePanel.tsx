@@ -1,8 +1,21 @@
 import {useEffect,useState} from 'react'
 import type {UpdateStatus} from '../../packages/core/src/index'
+import {updateStatusLabels} from '../../packages/core/src/presentation'
+export function useUpdateStatus(){
+  const [status,setStatus]=useState<UpdateStatus>()
+  useEffect(()=>{let active=true;const poll=()=>void window.desktop.updateStatus().then(s=>{if(active)setStatus(s)}).catch(()=>undefined);poll();const timer=setInterval(poll,1000);return()=>{active=false;clearInterval(timer)}},[])
+  return {status,setStatus}
+}
 export function UpdatePanel(){
-  const [status,setStatus]=useState<UpdateStatus>(),[error,setError]=useState('')
-  useEffect(()=>{let active=true;const poll=()=>void window.desktop.updateStatus().then(s=>{if(active)setStatus(s)}).catch(()=>undefined);poll();const timer=setInterval(poll,1500);return()=>{active=false;clearInterval(timer)}},[])
-  const action=async(fn:()=>Promise<unknown>)=>{try{setError('');await fn()}catch(e){setError(String(e))}}
-  return <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><button className="btn btn-outline btn-small" disabled={status?.state==='checking'||status?.state==='downloading'} onClick={()=>void action(async()=>setStatus(await window.desktop.checkUpdates()))}>Check for updates</button><button className="btn btn-outline btn-small" onClick={()=>void action(window.desktop.openReleases)}>GitHub releases</button>{status&&status.state!=='idle'&&<span>{status.state} {status.version??''} {status.percent!==undefined?Math.round(status.percent)+'%':''} {status.message??''}</span>}{status?.state==='available'&&status.canInstall&&<button className="btn btn-primary btn-small" onClick={()=>void action(window.desktop.downloadUpdate)}>Download signed update</button>}{status?.state==='downloaded'&&status.canInstall&&<button className="btn btn-primary btn-small" onClick={()=>void action(window.desktop.installUpdate)}>Restart and install</button>}{status?.state==='available'&&!status.canInstall&&<span>Download the replacement from releases.</span>}{error&&<span role="alert" className="alert-error">{error}</span>}</div>
+  const {status,setStatus}=useUpdateStatus(),[error,setError]=useState(''),[working,setWorking]=useState(false)
+  const action=async(fn:()=>Promise<unknown>)=>{setWorking(true);try{setError('');await fn();setStatus(await window.desktop.updateStatus())}catch(e){setError(String(e))}finally{setWorking(false)}}
+  const downloading=status?.state==='downloading',checking=status?.state==='checking'
+  return <section className="card p-2.5 space-y-2 mt-2">
+    <div className="flex items-center justify-between gap-2"><div><h2 className="font-semibold">Software updates</h2><p className="field-description">Updates are checked at startup and downloaded automatically.</p></div><div className="flex gap-2"><button className="btn btn-outline btn-small" disabled={working||checking||downloading||status?.state==='downloaded'} onClick={()=>void action(()=>window.desktop.checkUpdates())}>Check for updates</button><button className="btn btn-outline btn-small" onClick={()=>void action(()=>window.desktop.openReleases())}>GitHub Releases</button></div></div>
+    {status&&<div className="flex flex-wrap items-center gap-2 text-sm" role="status"><span className={status.state==='error'?'text-rose-300':status.state==='downloaded'?'text-emerald-300':'text-zinc-200'}>{updateStatusLabels[status.state]}{status.version?' · Version '+status.version:''}{downloading&&status.percent!==undefined?' · '+Math.round(status.percent)+'%':''}</span>{status.state==='available'&&status.canInstall&&<button className="btn btn-primary btn-small" disabled={working} onClick={()=>void action(()=>window.desktop.downloadUpdate())}>Download update</button>}{status.state==='downloaded'&&status.canInstall&&<button className="btn btn-primary btn-small" disabled={working} onClick={()=>void action(()=>window.desktop.installUpdate())}>Restart and install</button>}</div>}
+    {downloading&&<progress className="w-full" max={100} value={status.percent??0}/>}
+    {status?.message&&<p className="text-xs text-zinc-400">{status.message}</p>}
+    {status?.state==='downloaded'&&<p className="text-xs text-zinc-400">{status.publisherConfigured?'The update can also install when you close the application normally.':'This release is unsigned. Confirm installation when prompted; automatic restart is not forced.'}</p>}
+    {error&&<p role="alert" className="alert-error">{error}</p>}
+  </section>
 }
