@@ -1,3 +1,4 @@
+import {navigationWarnings} from './navigation'
 import { compareDom } from './dom'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
@@ -33,5 +34,5 @@ export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number
   if(JSON.stringify(a.manifest.viewport)!==JSON.stringify(b.manifest.viewport)||a.manifest.fullPage!==b.manifest.fullPage||JSON.stringify(a.manifest.rules)!==JSON.stringify(b.manifest.rules))warnings.push('Capture settings differ')
   const visual=compareImages(Buffer.from(a.screenshot,'base64'),Buffer.from(b.screenshot,'base64'),tolerance,includeImages)
   if(visual.dimensionsChanged)warnings.push('Screenshot dimensions differ')
-  return {referenceId:a.manifest.id,targetId:b.manifest.id,visual,dom:compareDom(a,b),warnings}
+  return {referenceId:a.manifest.id,targetId:b.manifest.id,visual,dom:compareDom(a,b),warnings,navigationWarnings:navigationWarnings(a,b)}
 }

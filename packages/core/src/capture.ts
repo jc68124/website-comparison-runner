@@ -1,4 +1,5 @@
 import type {Browser,BrowserContext} from 'playwright'
+import {describeNavigation,type DocumentResponse} from './navigation'
 import {launchBrowser} from './browser-runtime'
 import { executeJourney } from './journey'
 import { randomUUID } from 'node:crypto'
@@ -13,6 +14,7 @@ export async function capturePage(input: CaptureRequest, signal?: AbortSignal): 
 export async function captureInBrowser(input:CaptureRequest,browser:Browser,signal?:AbortSignal):Promise<CaptureResult>{
   const request=validateCaptureRequest(input)
   let context:BrowserContext|undefined
+  const documents:DocumentResponse[]=[]
   const abort=()=>{void context?.close().catch(()=>undefined)}
   signal?.addEventListener('abort',abort,{once:true})
   try {
@@ -22,12 +24,18 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     const warnings: string[] = []
+    // Observe only main-frame document navigation, not images, scripts, APIs or iframes.
+    page.on('response',response=>{const req=response.request();if(!req.isNavigationRequest())return;try{if(req.frame()!==page.mainFrame())return}catch{return}
+      const previous=req.redirectedFrom()
+      if(previous){const preceding=[...documents].reverse().find(r=>r.url===previous.url()&&r.redirectTo===undefined&&r.status>=300&&r.status<400);if(preceding)preceding.redirectTo=req.url()}
+      documents.push({url:response.url(),status:response.status()})
+    })
     const warn = (s:string) => { if (warnings.length < 100) warnings.push(s.slice(0, 500)) }
     page.on('pageerror', error => warn(error.message))
     page.on('console', msg => { if (msg.type() === 'error') warn(msg.text()) })
     page.on('requestfailed', req => warn('Request failed: '+new URL(req.url()).origin))
     const response = await page.goto(request.url, { waitUntil: 'load', timeout: 30000 })
-    if (!response || response.status() >= 400) throw new Error('Navigation failed: '+(response?.status() ?? 'no response'))
+    if (!response) throw new Error('Navigation failed: no HTTP response for '+request.url)
     await page.evaluate(async () => { await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))]) })
     if(request.rules?.steps) await executeJourney(page,request.rules.steps,signal)
     if(request.rules?.readySelector)await page.locator(request.rules.readySelector).first().waitFor({state:'visible',timeout:15000})
@@ -42,6 +50,14 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     }),{rules:request.rules,fullPage:request.fullPage})
     const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.map(s=>page.locator(s)), timeout:30000 })
     signal?.throwIfAborted()
-    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
+    const finalUrl=page.url()
+    const finalStatus=documents.at(-1)?.status??response.status()
+    const navigationIssues=describeNavigation(request.url,finalUrl,documents.length?documents:[{url:response.url(),status:response.status()}],!!request.rules?.steps?.length)
+    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl,httpStatus:finalStatus,navigationIssues,capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:finalStatus,warnings }
+  } catch(error){
+    if(signal?.aborted)throw error
+    const notes=describeNavigation(request.url,documents.at(-1)?.url??request.url,documents,!!request.rules?.steps?.length)
+    if(notes.length)throw new Error((error instanceof Error?error.message:String(error))+' · '+notes.map(issue=>issue.message).join('; '))
+    throw error
   } finally { signal?.removeEventListener('abort',abort); await context?.close().catch(()=>undefined) }
 }
