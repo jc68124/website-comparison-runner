@@ -52,7 +52,9 @@ async function main(){
     const editor=page.locator('[data-url-pair-editor]')
     const rows=editor.locator('tbody > tr')
     async function verify(count:number){
-      await page.waitForFunction(n=>document.querySelectorAll('[data-url-pair-editor]').length===1&&document.querySelectorAll('.url-pair-table').length===1&&document.querySelectorAll('.url-pair-table > tbody > tr').length===n,count)
+      try{await page.waitForFunction(n=>document.querySelectorAll('[data-url-pair-editor]').length===1&&document.querySelectorAll('.url-pair-table').length===1&&document.querySelectorAll('.url-pair-table > tbody > tr').length===n,count,{timeout:5000})}catch{
+        throw new Error('Expected '+count+' rows in one editor; found '+await rows.count()+' rows, '+await editor.count()+' editors and '+await page.locator('.url-pair-table').count()+' tables.')
+      }
       assert.equal(await page.getByText('Paste two URL lists',{exact:true}).count(),1)
       assert.equal(await rows.count(),count)
     }
@@ -73,10 +75,20 @@ async function main(){
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('profiles')??'[]'))
     assert.equal(saved[0].groups.length,13)
     assert.equal(saved[0].groups[0].targets.length,2)
+    console.log('13 consecutive pairs, extra target and save verified')
     await page.reload()
     await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
-    await page.getByLabel('Saved collection',{exact:true}).selectOption('New collection')
+    const savedSelect=page.getByLabel('Saved collection',{exact:true})
+    assert.equal(await savedSelect.inputValue(),'')
+    await savedSelect.selectOption({value:saved[0].name})
+    assert.equal(await savedSelect.inputValue(),saved[0].name)
     await verify(14)
+    for(let i=1;i<=13;i++){
+      assert.equal(await page.getByLabel('Reference URL '+i,{exact:true}).inputValue(),'https://a.test/'+i)
+      assert.equal(await page.getByLabel('Target URL '+i+'.1',{exact:true}).inputValue(),'https://b.test/'+i)
+    }
+    assert.equal(await page.getByLabel('Target URL 1.2',{exact:true}).inputValue(),'https://c.test/1')
+    console.log('Saved collection reopened with all URLs intact')
     await page.getByRole('button',{name:'Remove URL pair 13',exact:true}).click()
     await verify(13)
     assert.deepEqual(errors,[])
