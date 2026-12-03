@@ -1,16 +1,24 @@
+import type {Browser,BrowserContext} from 'playwright'
 import {launchBrowser} from './browser-runtime'
 import { executeJourney } from './journey'
 import { randomUUID } from 'node:crypto'
 import { validateCaptureRequest, type CaptureResult, type CaptureRequest } from './index'
 export async function capturePage(input: CaptureRequest, signal?: AbortSignal): Promise<CaptureResult> {
-  const request = validateCaptureRequest(input)
+  const request=validateCaptureRequest(input)
   signal?.throwIfAborted()
-  const browser = await launchBrowser(request.browser)
-  const abort = () => { void browser.close().catch(() => undefined) }
-  signal?.addEventListener('abort', abort, { once: true })
+  const browser=await launchBrowser(request.browser)
+  try{return await captureInBrowser(request,browser,signal)}finally{await browser.close().catch(()=>undefined)}
+}
+// Each capture gets a fresh non-persistent context, even when sharing a browser.
+export async function captureInBrowser(input:CaptureRequest,browser:Browser,signal?:AbortSignal):Promise<CaptureResult>{
+  const request=validateCaptureRequest(input)
+  let context:BrowserContext|undefined
+  const abort=()=>{void context?.close().catch(()=>undefined)}
+  signal?.addEventListener('abort',abort,{once:true})
   try {
     signal?.throwIfAborted()
-    const context = await browser.newContext({ viewport: request.viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', acceptDownloads: false, serviceWorkers: 'block' })
+    context = await browser.newContext({ viewport: request.viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', acceptDownloads: false, serviceWorkers: 'block' })
+    signal?.throwIfAborted()
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     const warnings: string[] = []
@@ -35,5 +43,5 @@ export async function capturePage(input: CaptureRequest, signal?: AbortSignal): 
     const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.map(s=>page.locator(s)), timeout:30000 })
     signal?.throwIfAborted()
     return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
-  } finally { signal?.removeEventListener('abort',abort); await browser.close().catch(()=>undefined) }
+  } finally { signal?.removeEventListener('abort',abort); await context?.close().catch(()=>undefined) }
 }

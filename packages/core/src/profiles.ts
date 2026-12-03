@@ -3,6 +3,10 @@ import {validateBrowser,browserLabels,type BrowserId} from './browsers'
 export interface BrowserPair {reference:BrowserId;target:BrowserId}
 export const defaultBrowserPairs:BrowserPair[]=[{reference:'chromium',target:'chromium'}]
 export function browserPairLabel(reference:BrowserId='chromium',target:BrowserId='chromium'):string{return browserLabels[reference]+' → '+browserLabels[target]}
+export function isMatrixRun(profile:Pick<Profile,'browserMatrixEnabled'|'browserPairs'>):boolean{
+  return profile.browserMatrixEnabled??(!!profile.browserPairs&&(profile.browserPairs.length>1||profile.browserPairs.some(p=>p.reference!==p.target)))
+}
+export function resultBrowserLabel(reference:BrowserId='chromium',target:BrowserId='chromium',matrix=false):string{return matrix||reference!==target?browserPairLabel(reference,target):browserLabels[reference]}
 export function validateBrowserPairs(value:unknown):BrowserPair[]{
   if(value===undefined)return defaultBrowserPairs.map(p=>({...p}))
   if(!Array.isArray(value)||value.length<1||value.length>25)throw new Error('Select 1–25 browser pairs')
@@ -46,6 +50,6 @@ export function planProfile(p:Profile):ComparisonCase[]{
   })))
 }
 
-export interface RunState { tolerance?:number; id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
+export interface RunState { browserMatrixEnabled?:boolean; concurrency?:number; comparisonThreads?:number; startedAt?:number; finishedAt?:number; tolerance?:number; id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
 
 export function resultKey(r:CaseResult):string{return (r.referenceId??'')+':'+(r.targetId??'')}
