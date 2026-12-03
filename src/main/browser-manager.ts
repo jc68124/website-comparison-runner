@@ -1,3 +1,4 @@
+import {stripVTControlCharacters} from 'node:util'
 import {spawn, type ChildProcess} from 'node:child_process'
 import {mkdir,readdir,rm} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
@@ -30,9 +31,9 @@ export class BrowserManager{
       await mkdir(this.directory,{recursive:true})
       const cli=join(dirname(require.resolve('playwright/package.json')),'cli.js')
       await new Promise<void>((resolve,reject)=>{
-        const child=spawn(process.execPath,[cli,'install',...(id==='chromium'?['--only-shell']:[]),id],{windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',PLAYWRIGHT_BROWSERS_PATH:this.directory},stdio:['ignore','pipe','pipe']})
+        const child=spawn(process.execPath,[cli,'install','--force',...(id==='chromium'?['--only-shell']:[]),id],{windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',PLAYWRIGHT_BROWSERS_PATH:this.directory},stdio:['ignore','pipe','pipe']})
         this.child=child
-        const output=(chunk:Buffer)=>{const line=chunk.toString().replace(/\x1b\[[0-9;]*[A-Za-z]/g,'').split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean).at(-1);if(line&&this.operation)this.operation.message=line.slice(0,220)}
+        const output=(chunk:Buffer)=>{const line=stripVTControlCharacters(chunk.toString()).split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean).at(-1);if(line&&this.operation)this.operation.message=line.slice(0,220)}
         child.stdout?.on('data',output);child.stderr?.on('data',output)
         child.once('error',reject);child.once('close',code=>code===0?resolve():reject(new Error('Browser download failed. Check your connection and retry.')))
       })
