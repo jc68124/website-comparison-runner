@@ -63,13 +63,13 @@ function App() {
       {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
       <span className="ml-auto text-xs text-zinc-500">{info?.version?'v'+info.version:'Local workspace'}</span>
     </nav>
-    <main className="mx-auto max-w-[1800px] space-y-4 px-4 py-4">
+    <main className="mx-auto max-w-[1800px] space-y-2 px-2 py-2">
       {tab==='quick'&&<>
-        <section className="card p-4">
+        <section className="card p-2.5">
           <h1 className="text-base font-semibold text-white">Quick comparison</h1>
           <p className="field-description mt-1">Compare two live pages. Install a managed browser or check system browsers in <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('settings')}>Settings → Browsers</button> before the first capture. For multiple URL pairs or repeatable runs, use <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('profiles')}>URL collections</button>.</p>
-          <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
-            <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
+          <form className="mt-2" onSubmit={e=>{e.preventDefault();void run()}}>
+            <fieldset disabled={busy} className="grid grid-cols-2 gap-2">
               <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
               <label className="field-label">Target URL<input type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)}/></label>
               <div className="col-span-2 flex flex-wrap gap-2"><button type="button" className="btn btn-outline btn-small" onClick={swap}>⇄ Swap reference and target</button><button type="button" className="btn btn-outline btn-small" onClick={()=>setTargetUrl(url)}>Use reference URL as target</button></div><BrowserSelect label="Reference browser" value={referenceBrowser} onChange={setReferenceBrowser}/><BrowserSelect label="Target browser" value={targetBrowser} onChange={setTargetBrowser}/><details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
@@ -79,7 +79,7 @@ function App() {
           {busy&&<p role="status" className="mt-3 text-sm text-indigo-200">{stage}</p>}
           {error&&<div role="alert" className="alert-error mt-3"><p className="font-semibold">Comparison failed</p><p className="mt-1 text-xs">{error}</p></div>}
         </section>
-        {showResults&&<ResultsWorkspace title="Quick comparison" busy={busy} onBack={()=>setShowResults(false)}>{busy?<WorkspaceProgress stage={stage||'Preparing comparison…'} detail={stage.startsWith('Capturing reference')?url:stage.startsWith('Capturing target')?targetUrl:undefined}/>:result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:<div className="result-scroll p-4 space-y-3"><p role="alert" className="alert-error">{error||'Comparison could not be completed.'}</p>{(reference||shot)&&<div className="grid grid-cols-2 gap-3">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div>}</div>}</ResultsWorkspace>}
+        {showResults&&<ResultsWorkspace title="Quick comparison" busy={busy} onBack={()=>setShowResults(false)}>{busy?<WorkspaceProgress stage={stage||'Preparing comparison…'} detail={stage.startsWith('Capturing reference')?url:stage.startsWith('Capturing target')?targetUrl:undefined}/>:result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:<div className="result-scroll p-2.5 space-y-2"><p role="alert" className="alert-error">{error||'Comparison could not be completed.'}</p>{(reference||shot)&&<div className="grid grid-cols-2 gap-2">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div>}</div>}</ResultsWorkspace>}
       </>}
       {tab==='profiles'&&<ProfilesPanel/>}
       {tab==='history'&&<HistoryPanel/>}
