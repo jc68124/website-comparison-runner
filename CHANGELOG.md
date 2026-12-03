@@ -1,5 +1,15 @@
 # website-comparison-runner
 
+## 0.7.0
+
+### Minor Changes
+
+- be92658: Expose main-document redirects, unexpected destination URLs and non-success HTTP responses as navigation warnings in comparison results, saved history and HTML evidence. Retain rendered HTTP error pages for inspection instead of silently comparing an unintended page.
+
+### Patch Changes
+
+- d99fadc: Improve exported HTML evidence with full-width expandable DOM differences below each comparison, readable before/after values and separate DOM counts and notes.
+
 ## 0.6.0
 
 ### Minor Changes
