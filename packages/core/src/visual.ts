@@ -27,7 +27,8 @@ export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
 }
 export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number):ComparisonResult{
   const warnings:string[]=[]
-  if(a.manifest.browserVersion!==b.manifest.browserVersion)warnings.push('Browser versions differ')
+  if((a.manifest.browser??'chromium')!==(b.manifest.browser??'chromium'))warnings.push('Different browsers are being compared; rendering differences may be browser-specific')
+  else if(a.manifest.browserVersion!==b.manifest.browserVersion)warnings.push('Browser versions differ')
   if(JSON.stringify(a.manifest.viewport)!==JSON.stringify(b.manifest.viewport)||a.manifest.fullPage!==b.manifest.fullPage||JSON.stringify(a.manifest.rules)!==JSON.stringify(b.manifest.rules))warnings.push('Capture settings differ')
   const visual=compareImages(Buffer.from(a.screenshot,'base64'),Buffer.from(b.screenshot,'base64'),tolerance)
   if(visual.dimensionsChanged)warnings.push('Screenshot dimensions differ')

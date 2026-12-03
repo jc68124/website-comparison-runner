@@ -1,13 +1,14 @@
 export * from './browsers'
-import type {BrowserId,BrowserInventory} from './browsers'
+import {validateBrowser,type BrowserId,type BrowserInventory} from './browsers'
 import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
-export interface CaptureRequest { url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
+export interface CaptureRequest { browser?:BrowserId; url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
 export interface CaptureManifest {
   id: string
   requestedUrl: string
   finalUrl: string
   capturedAt: string
+  browser?:BrowserId
   browserVersion: string
   viewport: Viewport
   fullPage: boolean
@@ -25,7 +26,7 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
   const v = input.viewport
   if (!v || ![v.width, v.height].every(n => Number.isInteger(n) && n >= 200 && n <= 3840)) throw new Error('Viewport dimensions must be integers from 200 to 3840')
   if (typeof input.fullPage !== 'boolean') throw new Error('fullPage must be boolean')
-  return { url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
+  return { ...(input.browser===undefined?{}:{browser:validateBrowser(input.browser)}), url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
 }
 
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }

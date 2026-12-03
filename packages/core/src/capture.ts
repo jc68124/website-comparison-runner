@@ -5,7 +5,7 @@ import { validateCaptureRequest, type CaptureResult, type CaptureRequest } from 
 export async function capturePage(input: CaptureRequest, signal?: AbortSignal): Promise<CaptureResult> {
   const request = validateCaptureRequest(input)
   signal?.throwIfAborted()
-  const browser = await launchBrowser()
+  const browser = await launchBrowser(request.browser)
   const abort = () => { void browser.close().catch(() => undefined) }
   signal?.addEventListener('abort', abort, { once: true })
   try {
@@ -34,6 +34,6 @@ export async function capturePage(input: CaptureRequest, signal?: AbortSignal): 
     }),{rules:request.rules,fullPage:request.fullPage})
     const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.map(s=>page.locator(s)), timeout:30000 })
     signal?.throwIfAborted()
-    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
+    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
   } finally { signal?.removeEventListener('abort',abort); await browser.close().catch(()=>undefined) }
 }
