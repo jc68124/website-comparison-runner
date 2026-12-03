@@ -3,6 +3,7 @@ import {join,resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {parseArgs} from 'node:util'
 import {capturePage} from './capture'
+import {hasHttpFailure,hasNavigationWarnings} from './navigation'
 import {compareCaptures} from './visual'
 import {planProfile,isMatrixRun,type Profile,type RunState} from './profiles'
 import {buildReport} from './report'
@@ -26,7 +27,8 @@ async function main(){
       try{const b=await capturePage(t);await save(b);const c=compareCaptures(a,b,profile.tolerance)
         await writeFile(join(out,b.manifest.id+'.diff.png'),Buffer.from(c.visual.diff,'base64'))
         state.results.push({label:item.label,target:t.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:t.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison:{...c,visual:{...c.visual,diff:'',mask:undefined}}})
-        if(c.visual.ratio>maxDiff||(args.values['fail-dom']&&c.dom.length>0))failed=true
+        if(hasNavigationWarnings(c))console.warn('Navigation warning: '+item.label+' → '+t.url+' · '+[...c.navigationWarnings!.reference.map(i=>'Reference: '+i.message),...c.navigationWarnings!.target.map(i=>'Target: '+i.message)].join('; '))
+        if(hasHttpFailure(c)||c.visual.ratio>maxDiff||(args.values['fail-dom']&&c.dom.length>0))failed=true
       }catch(e){failed=true;state.results.push({label:item.label,target:t.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:t.browser??'chromium',error:String(e)})}
       state.completed++;console.log(state.completed+'/'+state.total+' '+item.label)
     }

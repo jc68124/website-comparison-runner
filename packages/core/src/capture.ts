@@ -1,4 +1,5 @@
 import type {Browser,BrowserContext} from 'playwright'
+import {describeNavigation,type DocumentResponse} from './navigation'
 import {launchBrowser} from './browser-runtime'
 import { executeJourney } from './journey'
 import { randomUUID } from 'node:crypto'
@@ -22,12 +23,19 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     const warnings: string[] = []
+    const documents:DocumentResponse[]=[]
+    // Observe only main-frame document navigation, not images, scripts, APIs or iframes.
+    page.on('response',response=>{const req=response.request();if(!req.isNavigationRequest())return;try{if(req.frame()!==page.mainFrame())return}catch{return}
+      const previous=req.redirectedFrom()
+      if(previous){const preceding=documents.findLast(r=>r.url===previous.url()&&r.redirectTo===undefined&&r.status>=300&&r.status<400);if(preceding)preceding.redirectTo=req.url()}
+      documents.push({url:response.url(),status:response.status()})
+    })
     const warn = (s:string) => { if (warnings.length < 100) warnings.push(s.slice(0, 500)) }
     page.on('pageerror', error => warn(error.message))
     page.on('console', msg => { if (msg.type() === 'error') warn(msg.text()) })
     page.on('requestfailed', req => warn('Request failed: '+new URL(req.url()).origin))
     const response = await page.goto(request.url, { waitUntil: 'load', timeout: 30000 })
-    if (!response || response.status() >= 400) throw new Error('Navigation failed: '+(response?.status() ?? 'no response'))
+    if (!response) throw new Error('Navigation failed: no HTTP response for '+request.url)
     await page.evaluate(async () => { await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))]) })
     if(request.rules?.steps) await executeJourney(page,request.rules.steps,signal)
     if(request.rules?.readySelector)await page.locator(request.rules.readySelector).first().waitFor({state:'visible',timeout:15000})
@@ -42,6 +50,9 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     }),{rules:request.rules,fullPage:request.fullPage})
     const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.map(s=>page.locator(s)), timeout:30000 })
     signal?.throwIfAborted()
-    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
+    const finalUrl=page.url()
+    const finalStatus=documents.at(-1)?.status??response.status()
+    const navigationIssues=describeNavigation(request.url,finalUrl,documents.length?documents:[{url:response.url(),status:response.status()}],!!request.rules?.steps?.length)
+    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl,httpStatus:finalStatus,navigationIssues,capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:finalStatus,warnings }
   } finally { signal?.removeEventListener('abort',abort); await context?.close().catch(()=>undefined) }
 }

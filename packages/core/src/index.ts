@@ -1,5 +1,6 @@
 export * from './browsers'
 import {validateBrowser,type BrowserId,type BrowserInventory} from './browsers'
+import type {NavigationIssue,NavigationWarnings} from './navigation'
 import type {HistoryRecord,HistorySummary,QuickSettings,QuickOutcome} from './history'
 import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
@@ -8,6 +9,8 @@ export interface CaptureManifest {
   id: string
   requestedUrl: string
   finalUrl: string
+  httpStatus?: number
+  navigationIssues?: NavigationIssue[]
   capturedAt: string
   browser?:BrowserId
   browserVersion: string
@@ -35,7 +38,7 @@ export interface CaptureResult { manifest: CaptureManifest; screenshot: string; 
 
 export const DEFAULT_COLOUR_TOLERANCE=0
 export interface VisualDiff { firstChange?:{x:number;y:number}; changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
-export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
+export interface ComparisonResult { navigationWarnings?:NavigationWarnings;  referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
 
