@@ -13,6 +13,8 @@ jobs:
   validate:
     if: github.ref == 'refs/heads/master'
     uses: ./.github/workflows/ci.yml
+    with:
+      build_installer: false
 
   version:
     name: Version or plan release
@@ -79,6 +81,32 @@ jobs:
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  development:
+    name: Build development installer
+    needs: version
+    if: needs.version.outputs.publish != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm package:win:dev
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: release/website-comparison-runner-setup-*-x64.exe
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
 
   release:
     name: Build and publish Windows installer

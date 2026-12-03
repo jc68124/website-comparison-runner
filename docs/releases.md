@@ -13,3 +13,7 @@ GitHub Actions must be allowed to create pull requests in repository Settings â†
 Automatic installation remains disabled unless a Windows signing publisher is explicitly configured. Current installers are unsigned; users must download and install manually until signing is configured and the update path verified. Public releases will become accessible without authentication when the repository is made public.
 
 Previously downloaded portable executables keep their separate data directory. Existing portable snapshots and profiles are not automatically migrated.
+
+## Version-only PR validation
+
+The required `windows` check retains its name. Changesets PRs from the repository's `changeset-release/master` branch, authored by github-actions[bot], can use a fast Ubuntu check only when the diff contains a root package version bump, matching changelog entry and consumed Changeset files, with no other package fields changed. Any lockfile, dependency, workflow or source change requires the full Windows job. The first version PR adding a lockfile therefore still runs full CI. Master always runs full validation; it builds either a development installer or a production release installer, never both for the same workflow run. Manual CI runs still build a development installer. No branch protection change is required if `windows` is already the required check.
