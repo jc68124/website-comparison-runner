@@ -1,5 +1,6 @@
 export * from './browsers'
 import {validateBrowser,type BrowserId,type BrowserInventory} from './browsers'
+import type {HistoryRecord,HistorySummary,QuickSettings,QuickOutcome} from './history'
 import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
 export interface CaptureRequest { browser?:BrowserId; url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
@@ -15,7 +16,7 @@ export interface CaptureManifest {
   rules?: CaptureRules
 }
 export interface AppInfo { distribution:'installed'|'development'|'portable'; version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { appInfo(): Promise<AppInfo>; browserInventory(): Promise<BrowserInventory>; refreshBrowsers(): Promise<BrowserInventory>; installBrowser(id:BrowserId): Promise<void>; removeBrowser(id:BrowserId): Promise<void>;  capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number,browser?:BrowserId):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
+export interface DesktopApi { quickRun(settings:QuickSettings):Promise<QuickOutcome>; quickStage():Promise<string>; listHistory():Promise<HistorySummary[]>; loadHistory(id:string):Promise<HistoryRecord>; deleteHistory(id:string):Promise<void>; approveHistory(id:string,keys:string[]):Promise<string[]>; exportHistory(id:string):Promise<boolean>;  appInfo(): Promise<AppInfo>; browserInventory(): Promise<BrowserInventory>; refreshBrowsers(): Promise<BrowserInventory>; installBrowser(id:BrowserId): Promise<void>; removeBrowser(id:BrowserId): Promise<void>;  capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number,browser?:BrowserId):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')

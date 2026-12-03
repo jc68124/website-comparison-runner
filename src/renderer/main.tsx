@@ -12,14 +12,15 @@ import { BrowserInventoryProvider,useBrowserInventory } from './BrowserInventory
 import { BrowserPanel } from './BrowserPanel'
 import { distributionLabels,platformLabels } from '../../packages/core/src/presentation'
 import { UpdatePanel,useUpdateStatus } from './UpdatePanel'
-import { HistoryPanel } from './HistoryPanel'
+import { RunHistoryPanel } from './RunHistoryPanel'
+import type {Profile} from '../../packages/core/src/profiles'
 import { ProfilesPanel } from './ProfilesPanel'
 
 declare global { interface Window { desktop: DesktopApi } }
 type Page = 'quick' | 'profiles' | 'history' | 'settings'
 const tabs: {id: Page; label: string}[] = [
   { id: 'quick', label: 'Quick comparison' }, { id: 'profiles', label: 'URL collections' },
-  { id: 'history', label: 'Snapshot history' }, { id: 'settings', label: 'Settings' },
+  { id: 'history', label: 'History' }, { id: 'settings', label: 'Settings' },
 ]
 const png = (data: string) => 'data:image/png;base64,' + data
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -32,6 +33,7 @@ function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
 
 function App() {
   const {status:update}=useUpdateStatus()
+  const [rerun,setRerun]=useState<{profile:Profile;concurrency:number}>()
   const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
   const inventory=useBrowserInventory()
@@ -51,23 +53,21 @@ function App() {
   const [error,setError] = useState('')
   const [infoError,setInfoError] = useState('')
   useEffect(() => { window.desktop.appInfo().then(setInfo).catch(e=>setInfoError(message(e))) }, [])
+  useEffect(()=>{if(!busy)return;let active=true;const timer=setInterval(()=>void window.desktop.quickStage().then(s=>{if(active&&s)setStage(s)}).catch(()=>undefined),250);return()=>{active=false;clearInterval(timer)}},[busy])
   async function run() {
     if(!canCompare)return
     setShowResults(true); setBusy(true); setError(''); setResult(undefined); setShot(undefined); setReference(undefined)
     try {
       const options={viewport:{width:1440,height:900},fullPage:true}
       setStage('Capturing reference…')
-      const a=await window.desktop.capture({url,...options,browser:referenceBrowser}); setReference(a)
-      setStage('Capturing target…')
-      const b=await window.desktop.capture({url:targetUrl,...options,browser:targetBrowser}); setShot(b)
-      setStage('Comparing captures…')
-      setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance))
+      const {reference:a,target:b,result:comparison}=await window.desktop.quickRun({reference:{url,...options,browser:referenceBrowser},target:{url:targetUrl,...options,browser:targetBrowser},tolerance})
+      setReference(a);setShot(b);setResult(comparison)
     } catch(e) { setError(message(e)) } finally { setBusy(false); setStage('') }
   }
   function swap(){setUrl(targetUrl);setTargetUrl(url);setReferenceBrowser(targetBrowser);setTargetBrowser(referenceBrowser)}
   return <div className="min-h-screen">
     <nav className="toolbar" aria-label="Workspace"><Logo/>
-      {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
+      {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>{if(item.id!==tab)setRerun(undefined);setTab(item.id)}}>{item.label}</button>)}
       {(update?.state==='available'||update?.state==='downloading'||update?.state==='downloaded')&&<button type="button" className="btn btn-outline btn-small ml-auto" disabled={busy} onClick={()=>setTab('settings')}>{update.state==='downloaded'?'Update ready to install':update.state==='downloading'?'Downloading update'+(update.percent===undefined?'…':' · '+Math.round(update.percent)+'%'):'Update available'}{update.version?' · Version '+update.version:''}</button>}
       <span className={'text-xs text-zinc-500 '+(update&&['available','downloading','downloaded'].includes(update.state)?'':'ml-auto')}>{info?.version?'Version '+info.version:'Local workspace'}</span>
     </nav>
@@ -89,8 +89,8 @@ function App() {
         </section>
         {showResults&&<ResultsWorkspace title="Quick comparison" busy={busy} onBack={()=>setShowResults(false)}>{busy?<WorkspaceProgress stage={stage||'Preparing comparison…'} detail={stage.startsWith('Capturing reference')?url:stage.startsWith('Capturing target')?targetUrl:undefined}/>:result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:<div className="result-scroll p-2.5 space-y-2"><p role="alert" className="alert-error">{error||'Comparison could not be completed.'}</p>{(reference||shot)&&<div className="grid grid-cols-2 gap-2">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div>}</div>}</ResultsWorkspace>}
       </>}
-      {tab==='profiles'&&<ProfilesPanel/>}
-      {tab==='history'&&<HistoryPanel/>}
+      {tab==='profiles'&&<ProfilesPanel initialRun={rerun}/> }
+      {tab==='history'&&<RunHistoryPanel onCollectionRerun={(profile,concurrency)=>{setRerun({profile,concurrency});setTab('profiles')}}/>}
       {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><BrowserPanel/><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{platformLabels[info.platform]??info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{distributionLabels[info.distribution]}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
     </main>
   </div>
