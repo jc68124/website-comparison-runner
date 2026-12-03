@@ -1,0 +1,10 @@
+import { readFile, writeFile } from 'node:fs/promises'
+const [version, output] = process.argv.slice(2)
+if (!version || !/^\d+\.\d+\.\d+$/.test(version) || !output) throw new Error('Expected stable version and output path')
+const lines = (await readFile('CHANGELOG.md', 'utf8')).split(/\r?\n/)
+const start = lines.indexOf('## ' + version)
+if (start < 0) throw new Error('Version missing from Changesets changelog')
+const next = lines.findIndex((line, index) => index > start && /^## /.test(line))
+const notes = lines.slice(start + 1, next < 0 ? undefined : next).join('\n').trim()
+if (!notes) throw new Error('Empty release notes')
+await writeFile(output, notes + '\n', 'utf8')

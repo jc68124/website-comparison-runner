@@ -1,9 +1,15 @@
-# Distribution and updates
+# Distribution and releases
 
-Windows x64 NSIS is the only new distribution format. PR CI runs checks and tests, installs the Chromium headless shell, runs a browser smoke test, and builds a self-contained per-user development installer. It uses normal compression for a smaller installer and disables differential packaging to reduce build time. GitHub does not recompress the installer on upload. Artifacts are retained for seven days. For local development only, pnpm package:win:fast uses store compression when download size does not matter.
+Windows x64 NSIS is the only new distribution format. PR CI runs checks and tests and builds a self-contained per-user development installer. It uses normal compression and omits differential packaging; artifacts expire after seven days.
 
-Releases are manually dispatched from master only after the repo is public; the workflow creates a draft for human approval. Production builds use normal compression and include the installer, blockmap and update metadata where generated. No repository token is embedded in the executable.
+## Changesets
 
-Update checks use GitHub's public release feed. The private repository will not provide an unauthenticated update feed. Unsigned distributions require manually downloading the installer. Automatic installation is disabled unless a Windows signing publisher is explicitly configured in app-update.yml; configure signing and publisherName in electron-builder, verify signature rejection and update/restart behaviour on Windows, and then publish a signed release. The current workflow deliberately builds unsigned test artifacts. Never bypass verification or embed credentials to access a private feed.
+Add a changeset to each user-facing feature or fix using `pnpm changeset`. The root desktop application is the single versioned release unit. The internal core is bundled as source. The root package stays private to prevent npm publishing.
 
-Previously downloaded portable executables remain usable. They have a separate adjacent data directory, which is not automatically migrated to the installed application's userData. Keep it if it contains snapshots or profiles you need.
+When a feature is merged, the release workflow validates master and the Changesets action opens or updates the version PR. Merge that PR to approve the next version. The next successful master validation builds a normal compressed production installer, attaches it with its blockmap and latest.yml to the GitHub Release tagged v<version>, and uploads the same files as a CI artifact. Release notes come from CHANGELOG.md. Existing releases are not overwritten. Use the release workflow's manual trigger on master to retry an unpublished current version.
+
+GitHub Actions must be allowed to create pull requests in repository Settings → Actions → General. Version PRs made using GITHUB_TOKEN may not trigger PR CI; manually run CI against the version branch if necessary. The subsequent master validation is mandatory. Both private and public repositories can host releases. A private release requires an authorised GitHub account to download; no repository token is embedded in the executable.
+
+Automatic installation remains disabled unless a Windows signing publisher is explicitly configured. Current installers are unsigned; users must download and install manually until signing is configured and the update path verified. Public releases will become accessible without authentication when the repository is made public.
+
+Previously downloaded portable executables keep their separate data directory. Existing portable snapshots and profiles are not automatically migrated.
