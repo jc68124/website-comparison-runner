@@ -126,7 +126,7 @@ async function exportState(state:import('../../packages/core/src/profiles').RunS
   await writeFile(choice.filePath,buildReport(state,selected),'utf8')
   return true
 }
-ipcMain.handle('report:export',async(event,approved:unknown)=>{trusted(event);const state=runs.snapshot();if(!state)throw new Error('No run');const keys=await history.approve(state.id,approved);return exportState(state,keys)})
+ipcMain.handle('report:export',async(event,approved:unknown)=>{trusted(event);const state=runs.snapshot();if(!state)throw new Error('No run');if(state.status==='running')throw new Error('Run is still active');if(state.historyError)return exportState(state,approved);const keys=await history.approve(state.id,approved);return exportState(state,keys)})
 ipcMain.handle('updates:check',event=>{trusted(event);return updates.check()})
 ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()})
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})

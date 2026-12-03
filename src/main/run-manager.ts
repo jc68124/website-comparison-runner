@@ -52,11 +52,10 @@ export class RunManager {
       finally{
         controller.signal.removeEventListener('abort',abort)
         await Promise.all([browserPool.close(),comparisonPool.close()])
-        state.finishedAt=Date.now()
-        state.status=failure?'failed':controller.signal.aborted?'cancelled':'completed'
-        if(failure)state.error=String(failure)
         await pending
-        try{await this.history.save(historical)}catch(error){state.historyError='Could not save run history: '+String(error)}
+        const finished:RunState={...state,finishedAt:Date.now(),status:failure?'failed':controller.signal.aborted?'cancelled':'completed',error:failure?String(failure):undefined,historyError:undefined}
+        try{await this.history.save({...historical,state:finished})}catch(error){finished.historyError='Could not save run history: '+String(error)}
+        Object.assign(state,finished)
         if(this.controller===controller)this.controller=undefined
       }
     })()
