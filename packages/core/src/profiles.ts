@@ -9,3 +9,5 @@ export function planProfile(p:Profile):ComparisonCase[]{
   const build=(base:string,path:string)=>{const u=new URL(base);const full=new URL(path,u);if(full.origin!==u.origin)throw new Error('Page paths must stay on their own website');return validateCaptureRequest({url:full.href,viewport:p.viewport,fullPage:p.fullPage})}
   return p.paths.map(path=>({label:path,reference:build(p.reference,path),targets:p.targets.map(t=>build(t,path))}))
 }
+
+export interface RunState { id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
