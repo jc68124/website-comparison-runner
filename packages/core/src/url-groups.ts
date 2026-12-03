@@ -25,13 +25,31 @@ export function urlGroupIssues(group:UrlGroup):UrlGroupIssues{
   return issues
 }
 export function hasUrlGroupIssues(issues:UrlGroupIssues):boolean{return !!issues.reference||!!issues.group||Object.keys(issues.targets).length>0}
-// The extra editor row is not part of the stored profile. Only append when the
-// last row is complete, so typing an incomplete URL never moves the focus.
+// Blank trailing rows belong to the view only. Never feed rendered
+// placeholders back into the draft when editing or deleting a row.
+export function urlDraftRows(groups:UrlGroup[]):UrlGroup[]{
+  let end=groups.length
+  while(end>0&&isBlankUrlGroup(groups[end-1]))end--
+  return groups.slice(0,end)
+}
 export function urlEditorRows(groups:UrlGroup[]):UrlGroup[]{
-  if(!groups.length)return [blankUrlGroup()]
-  const last=groups[groups.length-1]
-  if(groups.filter(g=>!isBlankUrlGroup(g)).length>=MAX_URL_GROUPS||isBlankUrlGroup(last)||hasUrlGroupIssues(urlGroupIssues(last)))return groups
-  return [...groups,blankUrlGroup()]
+  const draft=urlDraftRows(groups)
+  if(!draft.length)return [blankUrlGroup()]
+  const last=draft[draft.length-1]
+  // Entry and validation are separate: a typed pair can be edited or fixed
+  // later, without blocking entry of the next pair.
+  if(draft.filter(g=>!isBlankUrlGroup(g)).length>=MAX_URL_GROUPS||!last.reference.trim()||!last.targets.some(t=>t.trim()))return draft
+  return [...draft,blankUrlGroup()]
+}
+export function updateUrlEditorRow(groups:UrlGroup[],index:number,group:UrlGroup):UrlGroup[]{
+  const draft=urlDraftRows(groups)
+  if(!Number.isInteger(index)||index<0||index>=urlEditorRows(groups).length)return draft
+  if(index===draft.length){if(!isBlankUrlGroup(group))draft.push(group)}
+  else draft[index]=group
+  return urlDraftRows(draft)
+}
+export function removeUrlEditorRow(groups:UrlGroup[],index:number):UrlGroup[]{
+  return urlDraftRows(urlDraftRows(groups).filter((_,i)=>i!==index))
 }
 export function normalizeUrlGroups(value:unknown):UrlGroup[]{
   if(!Array.isArray(value))throw new Error('Add at least one URL pair.')
