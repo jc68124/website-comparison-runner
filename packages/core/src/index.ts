@@ -12,7 +12,7 @@ export interface CaptureManifest {
   rules?: CaptureRules
 }
 export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number):Promise<string[]> }
+export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number):Promise<string[]>; exportReport(approved:string[]):Promise<boolean> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')

@@ -1,5 +1,8 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
+import { writeFile } from 'node:fs/promises'
+import { buildReport } from '../../packages/core/src/report'
+import { resultKey } from '../../packages/core/src/profiles'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
 import { CaptureStore } from './capture-store'
@@ -63,6 +66,18 @@ ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(captur
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
 ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
+ipcMain.handle('report:export',async(event,approved:unknown)=>{
+  trusted(event)
+  const state=runs.snapshot()
+  if(!state||state.status==='running'||!Array.isArray(approved)||approved.some(x=>typeof x!=='string'))throw new Error('No completed run or invalid approvals')
+  const allowed=new Set(state.results.filter(r=>r.comparison).map(resultKey))
+  const selected=new Set<string>(approved.filter(x=>allowed.has(x)))
+  if(!mainWindow)return false
+  const choice=await dialog.showSaveDialog(mainWindow,{defaultPath:'website-comparison-'+state.id+'.html',filters:[{name:'HTML report',extensions:['html']}]})
+  if(choice.canceled||!choice.filePath)return false
+  await writeFile(choice.filePath,buildReport(state,selected),'utf8')
+  return true
+})
 app.on('before-quit',()=>runs.cancel())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {

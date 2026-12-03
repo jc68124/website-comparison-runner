@@ -11,3 +11,5 @@ export function planProfile(p:Profile):ComparisonCase[]{
 }
 
 export interface RunState { id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
+
+export function resultKey(r:CaseResult):string{return (r.referenceId??'')+':'+(r.targetId??'')}
