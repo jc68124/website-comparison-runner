@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import type { CaptureManifest, CaptureResult, ComparisonResult } from '../../../packages/core/src/index'
+import type { CaptureManifest, CaptureResult, ComparisonResult } from '../../packages/core/src/index'
 export function HistoryPanel(){
   const [items,setItems]=useState<CaptureManifest[]>([])
   const [a,setA]=useState(''),[b,setB]=useState('')
