@@ -15,13 +15,13 @@
     "check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test packages/core/test/*.test.ts && node scripts/test-bundle.mjs && node scripts/test-versioning.mjs",
-    "package:win": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never",
+    "package:win": "pnpm build && electron-builder --win nsis --x64 --publish never",
     "browser:install": "node scripts/install-browser.mjs",
     "cli": "tsx packages/core/src/cli.ts",
     "build:cli": "esbuild packages/core/src/cli.ts --bundle --platform=node --target=node24 --format=cjs --external:playwright --external:pngjs --outfile=out/cli.cjs",
-    "package:win:dev": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=normal --config.nsis.differentialPackage=false",
+    "package:win:dev": "pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=normal --config.nsis.differentialPackage=false",
     "browser:smoke": "node scripts/smoke-browser.mjs",
-    "package:win:fast": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=store --config.nsis.differentialPackage=false",
+    "package:win:fast": "pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=store --config.nsis.differentialPackage=false",
     "changeset": "changeset",
     "version-packages": "changeset version"
   },
@@ -84,19 +84,9 @@
         "private": false
       }
     ],
-    "extraResources": [
-      {
-        "from": ".playwright",
-        "to": "playwright",
-        "filter": [
-          "chromium_headless_shell-*/**/*",
-          "ffmpeg-*/**/*",
-          "winldd-*/**/*"
-        ]
-      }
-    ],
     "asarUnpack": [
-      "node_modules/playwright*/**/*"
+      "**/node_modules/playwright/**/*",
+      "**/node_modules/playwright-core/**/*"
     ],
     "compression": "normal"
   }

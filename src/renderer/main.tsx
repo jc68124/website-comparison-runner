@@ -4,6 +4,7 @@ import type { AppInfo, DesktopApi, CaptureResult, ComparisonResult } from '../..
 import './styles.css'
 import { ComparisonInspector } from './ComparisonInspector'
 import { ColourTolerance } from './ColourTolerance'
+import { BrowserPanel } from './BrowserPanel'
 import { UpdatePanel } from './UpdatePanel'
 import { HistoryPanel } from './HistoryPanel'
 import { ProfilesPanel } from './ProfilesPanel'
@@ -58,7 +59,7 @@ function App() {
       {tab==='quick'&&<>
         <section className="card p-4">
           <h1 className="text-base font-semibold text-white">Quick comparison</h1>
-          <p className="field-description mt-1">Compare two live pages. For multiple URL pairs or repeatable runs, use <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('profiles')}>URL collections</button>.</p>
+          <p className="field-description mt-1">Compare two live pages. Install Chromium in <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('settings')}>Settings → Browsers</button> before the first capture. For multiple URL pairs or repeatable runs, use <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('profiles')}>URL collections</button>.</p>
           <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
             <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
               <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
@@ -74,7 +75,7 @@ function App() {
       </>}
       {tab==='profiles'&&<ProfilesPanel/>}
       {tab==='history'&&<HistoryPanel/>}
-      {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{info.portable?'Portable':'Installed / development'}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
+      {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><BrowserPanel/><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{info.portable?'Portable':'Installed / development'}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
     </main>
   </div>
 }

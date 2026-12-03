@@ -1,11 +1,11 @@
+import {launchBrowser} from './browser-runtime'
 import { executeJourney } from './journey'
 import { randomUUID } from 'node:crypto'
 import { validateCaptureRequest, type CaptureResult, type CaptureRequest } from './index'
 export async function capturePage(input: CaptureRequest, signal?: AbortSignal): Promise<CaptureResult> {
   const request = validateCaptureRequest(input)
   signal?.throwIfAborted()
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch({ headless: true })
+  const browser = await launchBrowser()
   const abort = () => { void browser.close().catch(() => undefined) }
   signal?.addEventListener('abort', abort, { once: true })
   try {
