@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
 import { buildReport } from '../../packages/core/src/report'
-import { resultKey } from '../../packages/core/src/profiles'
+import { resultKey, planProfile } from '../../packages/core/src/profiles'
 import { BrowserManager } from './browser-manager'
 import { distribution } from '../../packages/core/src/presentation'
 import { UpdateManager } from './updates'
@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compareCaptures } from '../../packages/core/src/visual'
 import { capturePage } from '../../packages/core/src/capture'
-import { validateCaptureRequest } from '../../packages/core/src/index'
+import { validateCaptureRequest, preferredBrowser, browsersReady } from '../../packages/core/src/index'
 import type { AppInfo } from '../../packages/core/src/index'
 
 const portable = !!process.env.PORTABLE_EXECUTABLE_DIR
@@ -57,7 +57,7 @@ ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if (capturing || runs.active || browsers.active) throw new Error('Capture already running')
   capturing = true
-  try { const result = await capturePage(validateCaptureRequest(request)); await store.save(result); return result } finally { capturing = false }
+  try { const validated=validateCaptureRequest(request);const browser=validated.browser??preferredBrowser(browsers.snapshot());if(!browsersReady(browsers.snapshot(),[browser]))throw new Error('Selected browser is not ready. Check Settings → Browsers.');const result = await capturePage({...validated,browser}); await store.save(result); return result } finally { capturing = false }
 })
 ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, tolerance: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
@@ -73,10 +73,10 @@ ipcMain.handle('browsers:inventory',event=>{trusted(event);return browsers.snaps
 ipcMain.handle('browsers:refresh',async event=>{trusted(event);browserIdle();await browsers.refresh();return browsers.snapshot()})
 ipcMain.handle('browsers:install',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.install(id)})
 ipcMain.handle('browsers:remove',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.remove(id)})
-ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing||browsers.active)throw new Error('Capture already running');return runs.start(p,n)})
+ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing||browsers.active)throw new Error('Capture already running');const inventory=browsers.snapshot();const selected=p.browserPairs===undefined?preferredBrowser(inventory):undefined;const profile=p.browserPairs===undefined&&selected?{...p,browserPairs:[{reference:selected,target:selected}]}:p;const cases=planProfile(profile);if(!browsersReady(inventory,cases.flatMap(c=>[c.reference.browser??'chromium',...c.targets.map(t=>t.browser??'chromium')])))throw new Error('A selected browser is not ready. Check Settings → Browsers.');return runs.start(profile,n)})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
-ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
 ipcMain.handle('report:export',async(event,approved:unknown)=>{
   trusted(event)
   const state=runs.snapshot()
@@ -98,7 +98,7 @@ app.on('before-quit',()=>{updates.beforeQuit();runs.cancel();browsers.cancel()})
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
-  void app.whenReady().then(()=>{createWindow();void updates.check();const timer=setInterval(()=>void updates.check(),4*60*60*1000);timer.unref()})
+  void app.whenReady().then(()=>{void browsers.refresh().catch(error=>console.error('Startup browser check failed',error));createWindow();void updates.check();const timer=setInterval(()=>void updates.check(),4*60*60*1000);timer.unref()})
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   app.on('activate', () => { if (!mainWindow) createWindow() })
 }

@@ -87,3 +87,14 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 .pair-icon:hover:enabled { background: #ffffff0d; border-color: #ffffff1a; }
 .collection-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
 .matrix-table th { position: static; white-space: normal; overflow-wrap:anywhere; }
+
+.collection-progress { flex-shrink:0; margin:.5rem .625rem 0; background: #18181b; border:1px solid #ffffff1a; border-radius:.5rem; padding:.65rem .8rem; display:flex; flex-direction:column; gap:.5rem; }
+.collection-progress-track { display:block; appearance:none; width:100%; height:.6rem; border:0; border-radius:999px; overflow:hidden; background:#27272a; }
+.collection-progress-track::-webkit-progress-bar { background:#27272a; border-radius:999px; }
+.collection-progress-track::-webkit-progress-value { background:#818cf8; border-radius:999px; transition:width .25s ease; }
+.collection-progress-track.completed::-webkit-progress-value { background:#34d399; }
+.collection-progress-track.failed::-webkit-progress-value { background:#fb7185; }
+.collection-progress-track.cancelled::-webkit-progress-value { background:#fbbf24; }
+.progress-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:#818cf8; }
+.progress-dot.completed { background:#34d399; }.progress-dot.failed { background:#fb7185; }.progress-dot.cancelled { background:#fbbf24; }
+@media(prefers-reduced-motion:reduce){.collection-progress-track::-webkit-progress-value{transition:none}}

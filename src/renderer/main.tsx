@@ -7,7 +7,8 @@ import { ResultsWorkspace, WorkspaceProgress } from './ResultsWorkspace'
 import { ComparisonInspector } from './ComparisonInspector'
 import { ColourTolerance } from './ColourTolerance'
 import { BrowserSelect } from './BrowserSelect'
-import type { BrowserId } from '../../packages/core/src/browsers'
+import { preferredBrowser,browsersReady,type BrowserId } from '../../packages/core/src/browsers'
+import { BrowserInventoryProvider,useBrowserInventory } from './BrowserInventory'
 import { BrowserPanel } from './BrowserPanel'
 import { distributionLabels,platformLabels } from '../../packages/core/src/presentation'
 import { UpdatePanel,useUpdateStatus } from './UpdatePanel'
@@ -33,8 +34,11 @@ function App() {
   const {status:update}=useUpdateStatus()
   const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
-  const [referenceBrowser,setReferenceBrowser]=useState<BrowserId>('chromium')
-  const [targetBrowser,setTargetBrowser]=useState<BrowserId>('chromium')
+  const inventory=useBrowserInventory()
+  const [referenceChoice,setReferenceBrowser]=useState<BrowserId>()
+  const [targetChoice,setTargetBrowser]=useState<BrowserId>()
+  const referenceBrowser=referenceChoice??preferredBrowser(inventory),targetBrowser=targetChoice??preferredBrowser(inventory)
+  const canCompare=browsersReady(inventory,[referenceBrowser,targetBrowser])
   const [targetUrl,setTargetUrl] = useState('https://example.org')
   const [reference,setReference] = useState<CaptureResult>()
   const [result,setResult] = useState<ComparisonResult>()
@@ -48,6 +52,7 @@ function App() {
   const [infoError,setInfoError] = useState('')
   useEffect(() => { window.desktop.appInfo().then(setInfo).catch(e=>setInfoError(message(e))) }, [])
   async function run() {
+    if(!canCompare)return
     setShowResults(true); setBusy(true); setError(''); setResult(undefined); setShot(undefined); setReference(undefined)
     try {
       const options={viewport:{width:1440,height:900},fullPage:true}
@@ -76,7 +81,7 @@ function App() {
               <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
               <label className="field-label">Target URL<input type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)}/></label>
               <div className="col-span-2 flex flex-wrap gap-2"><button type="button" className="btn btn-outline btn-small" onClick={swap}>⇄ Swap reference and target</button><button type="button" className="btn btn-outline btn-small" onClick={()=>setTargetUrl(url)}>Use reference URL as target</button></div><BrowserSelect label="Reference browser" value={referenceBrowser} onChange={setReferenceBrowser}/><BrowserSelect label="Target browser" value={targetBrowser} onChange={setTargetBrowser}/><details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
-              <div className="quick-actionbar col-span-2"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare pages'}</button><div className="justify-self-end">{result&&reference&&shot&&<button type="button" className="btn btn-outline btn-small" onClick={()=>setShowResults(true)}>View last comparison</button>}</div></div>
+              <div className="quick-actionbar col-span-2"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy||!canCompare} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare pages'}</button><div className="justify-self-end">{result&&reference&&shot&&<button type="button" className="btn btn-outline btn-small" onClick={()=>setShowResults(true)}>View last comparison</button>}</div></div>
             </fieldset>
           </form>
           {busy&&<p role="status" className="mt-3 text-sm text-indigo-200">{stage}</p>}
@@ -90,4 +95,4 @@ function App() {
     </main>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)
+createRoot(document.getElementById('root')!).render(<React.StrictMode><BrowserInventoryProvider><App /></BrowserInventoryProvider></React.StrictMode>)
