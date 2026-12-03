@@ -1,4 +1,6 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
+import {navigationWarnings} from '../../packages/core/src/navigation'
+import {NavigationBanner} from './NavigationWarnings'
 import {domKindLabels} from '../../packages/core/src/presentation'
 import {browserLabels} from '../../packages/core/src/browsers'
 import type {CaptureResult,ComparisonResult,DomChange,DomNode} from '../../packages/core/src/index'
@@ -70,6 +72,8 @@ export function ComparisonInspector({reference,target,result}:{reference:Capture
   const refNode=reference.nodes.find(n=>n.path===refPath),targetNode=target.nodes.find(n=>n.path===targetPath)
   const mask=highlight?result.visual.mask:undefined
   const panes=[{label:'Reference · '+browserLabels[reference.manifest.browser??'chromium']+' '+reference.manifest.browserVersion+' · '+reference.manifest.finalUrl,image:reference.screenshot,mask,rect:view==='dom'?refNode?.rect:undefined},{label:'Target · '+browserLabels[target.manifest.browser??'chromium']+' '+target.manifest.browserVersion+' · '+target.manifest.finalUrl,image:target.screenshot,mask,rect:view==='dom'?targetNode?.rect:undefined}]
+  const navigation=result.navigationWarnings??navigationWarnings(reference,target)
+  const navigationWarning=!!(navigation.reference.length||navigation.target.length)
   const {width,height,changedPixels,ratio}=result.visual
   const selectedIndex=selected?filtered.indexOf(selected):-1
   function selectChange(change:DomChange|undefined){setSelected(change);setShowAttributes(false);setZoom('width')}
@@ -77,7 +81,8 @@ export function ComparisonInspector({reference,target,result}:{reference:Capture
   function jumpToFirst(){if(!result.visual.firstChange)return;setZoom('width');setHighlight(true);setJump({...result.visual.firstChange})}
   return <section className="inspector-workspace">
     <header className="inspector-toolbar space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"><h2 className="font-semibold text-sm text-white">Comparison results</h2><span className="text-zinc-400">{width} × {height} px</span><span className={changedPixels||result.dom.length?'text-amber-200':'text-emerald-300'}>{changedPixels||result.dom.length?'Differences found':'No differences'}</span><span>{(ratio*100).toFixed(3)}% visual · {changedPixels.toLocaleString()} pixels</span><span>{result.dom.length} DOM changes</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"><h2 className="font-semibold text-sm text-white">Comparison results</h2><span className="text-zinc-400">{width} × {height} px</span><span className={navigationWarning||changedPixels||result.dom.length?'text-amber-200':'text-emerald-300'}>{navigationWarning?'Review navigation warnings':changedPixels||result.dom.length?'Differences found':'No differences'}</span><span>{(ratio*100).toFixed(3)}% visual · {changedPixels.toLocaleString()} pixels</span><span>{result.dom.length} DOM changes</span></div>
+      <NavigationBanner warnings={navigation}/>
       {!!result.warnings.length&&<p className="truncate text-xs text-amber-200" title={result.warnings.join(' · ')}>{result.warnings.join(' · ')}</p>}
       <nav className="flex flex-wrap gap-2" aria-label="Comparison views">{views.map(v=><button type="button" key={v.id} className="btn btn-outline btn-small" aria-pressed={view===v.id} onClick={()=>changeView(v.id)}>{v.label}{v.id==='dom'?' ('+result.dom.length+')':''}</button>)}</nav>
       {view!=='dom'&&<div className="flex flex-wrap items-center gap-2"><ZoomControl zoom={zoom} onChange={z=>{setJump(undefined);setZoom(z)}}/>{(view==='side'||view==='overlay')&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={highlight} disabled={!result.visual.mask} onChange={e=>setHighlight(e.target.checked)}/> Highlight differences</label>}{view==='overlay'&&<label className="flex items-center gap-2 text-xs">Opacity <input type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/>{opacity}%</label>}<button type="button" className="btn btn-outline btn-small" disabled={!result.visual.firstChange} onClick={jumpToFirst}>First visual difference</button><span className="ml-auto text-xs text-zinc-500">Drag to pan</span></div>}

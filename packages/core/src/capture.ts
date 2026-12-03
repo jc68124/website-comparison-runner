@@ -14,6 +14,7 @@ export async function capturePage(input: CaptureRequest, signal?: AbortSignal): 
 export async function captureInBrowser(input:CaptureRequest,browser:Browser,signal?:AbortSignal):Promise<CaptureResult>{
   const request=validateCaptureRequest(input)
   let context:BrowserContext|undefined
+  const documents:DocumentResponse[]=[]
   const abort=()=>{void context?.close().catch(()=>undefined)}
   signal?.addEventListener('abort',abort,{once:true})
   try {
@@ -23,11 +24,10 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     const warnings: string[] = []
-    const documents:DocumentResponse[]=[]
     // Observe only main-frame document navigation, not images, scripts, APIs or iframes.
     page.on('response',response=>{const req=response.request();if(!req.isNavigationRequest())return;try{if(req.frame()!==page.mainFrame())return}catch{return}
       const previous=req.redirectedFrom()
-      if(previous){const preceding=documents.findLast(r=>r.url===previous.url()&&r.redirectTo===undefined&&r.status>=300&&r.status<400);if(preceding)preceding.redirectTo=req.url()}
+      if(previous){const preceding=[...documents].reverse().find(r=>r.url===previous.url()&&r.redirectTo===undefined&&r.status>=300&&r.status<400);if(preceding)preceding.redirectTo=req.url()}
       documents.push({url:response.url(),status:response.status()})
     })
     const warn = (s:string) => { if (warnings.length < 100) warnings.push(s.slice(0, 500)) }
@@ -54,5 +54,10 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     const finalStatus=documents.at(-1)?.status??response.status()
     const navigationIssues=describeNavigation(request.url,finalUrl,documents.length?documents:[{url:response.url(),status:response.status()}],!!request.rules?.steps?.length)
     return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl,httpStatus:finalStatus,navigationIssues,capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:finalStatus,warnings }
+  } catch(error){
+    if(signal?.aborted)throw error
+    const notes=describeNavigation(request.url,documents.at(-1)?.url??request.url,documents,!!request.rules?.steps?.length)
+    if(notes.length)throw new Error((error instanceof Error?error.message:String(error))+' · '+notes.map(issue=>issue.message).join('; '))
+    throw error
   } finally { signal?.removeEventListener('abort',abort); await context?.close().catch(()=>undefined) }
 }
