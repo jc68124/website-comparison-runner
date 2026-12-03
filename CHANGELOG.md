@@ -1,5 +1,13 @@
 # website-comparison-runner
 
+## 0.3.0
+
+### Minor Changes
+
+- b111b60: Move browser binaries out of the installer and add managed downloads, repair, removal and system browser detection.
+- cc0a1dc: Run URL collections across explicit same-browser and cross-browser matrices, reuse reference captures per browser, and include browser pairs in result filters and reports.
+- d40e381: Support independent reference and target browser selection, including Chromium, system Chrome/Edge, Firefox and WebKit, and retain browser identity and version on captured snapshots.
+
 ## 0.2.0
 
 ### Minor Changes
