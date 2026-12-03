@@ -34,12 +34,33 @@ export interface ComparisonResult { referenceId:string; targetId:string; visual:
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string }
 
-export interface CaptureRules { maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string }
+export interface CaptureRules { maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string; steps?:JourneyStep[] }
 export function validateRules(value:unknown):CaptureRules|undefined{
   if(value===undefined)return undefined
   if(!value||typeof value!=='object')throw new Error('Invalid capture rules')
   const rules=value as Partial<CaptureRules>
   const list=(v:unknown)=>{if(!Array.isArray(v)||v.length>100||v.some(x=>typeof x!=='string'||x.length>500||!x.trim()))throw new Error('Invalid exclusion list');return v as string[]}
   if(rules.readySelector!==undefined&&(typeof rules.readySelector!=='string'||rules.readySelector.length>500))throw new Error('Invalid readiness selector')
-  return {maskSelectors:list(rules.maskSelectors),ignoreAttributes:list(rules.ignoreAttributes),readySelector:rules.readySelector}
+  return {maskSelectors:list(rules.maskSelectors),ignoreAttributes:list(rules.ignoreAttributes),readySelector:rules.readySelector, ... (rules.steps===undefined?{}:{steps:validateJourney(rules.steps)})}
+}
+
+export type JourneyStep = { action:'click'|'wait'|'check'|'uncheck';selector:string } | {action:'fill'|'select'|'press';selector:string;value:string} | {action:'fillSecret';selector:string;env:string}
+export function validateJourney(input:unknown):JourneyStep[]{
+  if(!Array.isArray(input)||input.length>50)throw new Error('Specify at most 50 journey steps')
+  return input.map((step:unknown)=>{
+    if(!step||typeof step!=='object')throw new Error('Invalid step')
+    const s=step as Record<string,unknown>
+    if(typeof s.selector!=='string'||!s.selector.trim()||s.selector.length>500)throw new Error('Invalid step selector')
+    const selector=s.selector
+    switch(s.action){
+      case 'click':case 'wait':case 'check':case 'uncheck':return {action:s.action,selector}
+      case 'fill':case 'select':case 'press':
+        if(typeof s.value!=='string'||s.value.length>2000)throw new Error('Invalid step value')
+        return {action:s.action,selector,value:s.value}
+      case 'fillSecret':
+        if(typeof s.env!=='string'||!/^WCR_SECRET_[A-Z0-9_]+$/.test(s.env))throw new Error('Secret must reference WCR_SECRET_* environment variable')
+        return {action:s.action,selector,env:s.env}
+      default:throw new Error('Unsupported step action')
+    }
+  })
 }

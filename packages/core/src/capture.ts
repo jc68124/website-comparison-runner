@@ -1,3 +1,4 @@
+import { executeJourney } from './journey'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
 import { validateCaptureRequest, type CaptureResult, type CaptureRequest } from './index'
@@ -20,6 +21,7 @@ export async function capturePage(input: CaptureRequest, signal?: AbortSignal): 
     const response = await page.goto(request.url, { waitUntil: 'load', timeout: 30000 })
     if (!response || response.status() >= 400) throw new Error('Navigation failed: '+(response?.status() ?? 'no response'))
     await page.evaluate(async () => { await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))]) })
+    if(request.rules?.steps) await executeJourney(page,request.rules.steps,signal)
     if(request.rules?.readySelector)await page.locator(request.rules.readySelector).first().waitFor({state:'visible',timeout:15000})
     await page.addStyleTag({content:'*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }'})
     const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))
