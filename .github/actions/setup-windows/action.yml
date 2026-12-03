@@ -1,0 +1,34 @@
+name: Set up Windows build dependencies
+description: Restore pnpm, Electron and optional installer tool caches
+inputs:
+  packaging:
+    description: Restore electron-builder tools for installer packaging
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+    - name: Configure download cache directories
+      shell: pwsh
+      run: |
+        "ELECTRON_CACHE=$env:RUNNER_TEMP/wcr-electron" >> $env:GITHUB_ENV
+        "ELECTRON_BUILDER_CACHE=$env:RUNNER_TEMP/wcr-electron-builder" >> $env:GITHUB_ENV
+    - name: Cache Electron distributions
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/wcr-electron
+        key: electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Cache installer toolchain
+      if: inputs.packaging == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/wcr-electron-builder
+        key: electron-builder-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Install locked dependencies
+      shell: pwsh
+      run: pnpm install --frozen-lockfile

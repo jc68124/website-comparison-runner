@@ -18,9 +18,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       version_only: ${{ steps.classify.outputs.version_only }}
+      browser_scope: ${{ steps.scope.outputs.browser_scope }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'changeset-release/master' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.user.login == 'github-actions[bot]'
+        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -36,6 +37,19 @@ jobs:
             version_only=$(node scripts/version-only.mjs "$BASE_SHA" HEAD)
           fi
           echo "version_only=$version_only" >> "$GITHUB_OUTPUT"
+      - name: Determine browser test scope
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          scope=full
+          if [ "$EVENT" = pull_request ]; then
+            scope=$(node scripts/browser-test-scope.mjs "$BASE_SHA")
+          fi
+          echo "browser_scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Browser test scope: $scope"
   windows:
     # Preserve the required check name, even when the fast path runs on Linux.
     needs: classify
@@ -51,14 +65,10 @@ jobs:
         run: echo "Verified version-only Changesets PR; installer will be built after merge."
       - uses: actions/checkout@v4
         if: needs.classify.outputs.version_only != 'true'
-      - uses: pnpm/action-setup@v4
-        if: needs.classify.outputs.version_only != 'true'
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-windows
         if: needs.classify.outputs.version_only != 'true'
         with:
-          node-version: 24
-      - run: pnpm install --no-frozen-lockfile
-        if: needs.classify.outputs.version_only != 'true'
+          packaging: ${{ inputs.build_installer != false || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI') }}
       - run: pnpm check
         if: needs.classify.outputs.version_only != 'true'
       - run: pnpm lint
@@ -67,10 +77,40 @@ jobs:
         if: needs.classify.outputs.version_only != 'true'
       - run: node --test scripts/version-only.test.mjs
         if: needs.classify.outputs.version_only != 'true'
-      - run: pnpm browser:install chromium firefox webkit
+      - run: node --test scripts/browser-test-scope.test.mjs
         if: needs.classify.outputs.version_only != 'true'
-      - run: pnpm browser:smoke chromium firefox webkit
+      - name: Resolve Playwright cache version
+        id: playwright
         if: needs.classify.outputs.version_only != 'true'
+        shell: pwsh
+        run: |
+          $version = node -p "require('playwright/package.json').version"
+          if ($LASTEXITCODE -ne 0 -or !$version) { throw 'Could not resolve Playwright version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Cache Playwright test browsers
+        if: needs.classify.outputs.version_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .playwright
+          key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-${{ needs.classify.outputs.browser_scope }}
+      - name: Install required test browsers
+        if: needs.classify.outputs.version_only != 'true'
+        shell: pwsh
+        env:
+          BROWSER_SCOPE: ${{ needs.classify.outputs.browser_scope }}
+        run: |
+          if ($env:BROWSER_SCOPE -eq 'chromium') { pnpm browser:install chromium }
+          else { pnpm browser:install chromium firefox webkit }
+          if ($LASTEXITCODE -ne 0) { throw 'Browser installation failed' }
+      - name: Smoke test required browsers
+        if: needs.classify.outputs.version_only != 'true'
+        shell: pwsh
+        env:
+          BROWSER_SCOPE: ${{ needs.classify.outputs.browser_scope }}
+        run: |
+          if ($env:BROWSER_SCOPE -eq 'chromium') { pnpm browser:smoke chromium }
+          else { pnpm browser:smoke chromium firefox webkit }
+          if ($LASTEXITCODE -ne 0) { throw 'Browser smoke test failed' }
       - run: pnpm exec tsx scripts/test-capture-pool.ts
         if: needs.classify.outputs.version_only != 'true'
       - run: pnpm exec tsx scripts/test-url-editor.ts
