@@ -1,9 +1,9 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { CaptureStore } from './capture-store'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compareCaptures } from '../../packages/core/src/visual'
-import type { CaptureResult } from '../../packages/core/src/index'
 import { capturePage } from '../../packages/core/src/capture'
 import { validateCaptureRequest } from '../../packages/core/src/index'
 import type { AppInfo } from '../../packages/core/src/index'
@@ -38,21 +38,22 @@ ipcMain.handle('app:info', (event): AppInfo => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   return { version: app.getVersion(), platform: process.platform, portable, dataDirectory: app.getPath('userData') }
 })
-const captures = new Map<string,CaptureResult>()
+const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
 let capturing = false
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if (capturing) throw new Error('Capture already running')
   capturing = true
-  try { const result = await capturePage(validateCaptureRequest(request)); captures.set(result.manifest.id,result); if(captures.size>30) captures.delete(captures.keys().next().value!); return result } finally { capturing = false }
+  try { const result = await capturePage(validateCaptureRequest(request)); await store.save(result); return result } finally { capturing = false }
 })
 ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, tolerance: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if(typeof a !== 'string' || typeof b !== 'string' || typeof tolerance !== 'number') throw new Error('Invalid comparison request')
-  const reference = captures.get(a), target = captures.get(b)
-  if(!reference || !target) throw new Error('Capture not found')
+  const [reference,target] = await Promise.all([store.load(a),store.load(b)])
   return compareCaptures(reference,target,tolerance)
 })
+ipcMain.handle('capture:list',event=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.list()})
+ipcMain.handle('capture:load',(event,id:unknown)=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.load(id)})
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
