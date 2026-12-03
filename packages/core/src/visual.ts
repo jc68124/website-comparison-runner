@@ -1,0 +1,28 @@
+import pixelmatch from 'pixelmatch'
+import { PNG } from 'pngjs'
+import type { CaptureResult, ComparisonResult, VisualDiff } from './index'
+export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
+  if(!Number.isFinite(tolerance)||tolerance<0||tolerance>1)throw new Error('Tolerance must be between 0 and 1')
+  const first=PNG.sync.read(a), second=PNG.sync.read(b)
+  const width=Math.max(first.width,second.width),height=Math.max(first.height,second.height)
+  if(width*height>32000000)throw new Error('Comparison image is too large')
+  function pad(source:PNG){const result=new PNG({width,height});source.bitblt(result,0,0,source.width,source.height,0,0);return result}
+  const left=pad(first),right=pad(second),diff=new PNG({width,height})
+  let changedPixels=pixelmatch(left.data,right.data,diff.data,width,height,{threshold:tolerance})
+  // Padding is transparent; explicitly count pixels only present on one side.
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const presentA=x<first.width&&y<first.height,presentB=x<second.width&&y<second.height
+    if(presentA===presentB)continue
+    const i=(y*width+x)*4
+    if(diff.data[i]!==255||diff.data[i+1]!==0||diff.data[i+2]!==0){changedPixels++;diff.data.set([255,0,0,255],i)}
+  }
+  return {changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:PNG.sync.write(diff).toString('base64'),dimensionsChanged:first.width!==second.width||first.height!==second.height}
+}
+export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number):ComparisonResult{
+  const warnings:string[]=[]
+  if(a.manifest.browserVersion!==b.manifest.browserVersion)warnings.push('Browser versions differ')
+  if(JSON.stringify(a.manifest.viewport)!==JSON.stringify(b.manifest.viewport)||a.manifest.fullPage!==b.manifest.fullPage)warnings.push('Capture settings differ')
+  const visual=compareImages(Buffer.from(a.screenshot,'base64'),Buffer.from(b.screenshot,'base64'),tolerance)
+  if(visual.dimensionsChanged)warnings.push('Screenshot dimensions differ')
+  return {referenceId:a.manifest.id,targetId:b.manifest.id,visual,warnings}
+}
