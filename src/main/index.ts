@@ -1,8 +1,11 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { capturePage } from '../../packages/core/src/capture'
+import { validateCaptureRequest } from '../../packages/core/src/index'
 import type { AppInfo } from '../../packages/core/src/index'
 
+process.env.PLAYWRIGHT_BROWSERS_PATH = app.isPackaged ? join(process.resourcesPath, 'playwright') : resolve('.playwright')
 const portable = !!process.env.PORTABLE_EXECUTABLE_DIR
 if (portable) app.setPath('userData', resolve(process.env.PORTABLE_EXECUTABLE_DIR!, 'website-comparison-runner-data'))
 const rendererFile = join(__dirname, 'renderer', 'index.html')
@@ -27,6 +30,13 @@ function createWindow(): void {
 ipcMain.handle('app:info', (event): AppInfo => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   return { version: app.getVersion(), platform: process.platform, portable, dataDirectory: app.getPath('userData') }
+})
+let capturing = false
+ipcMain.handle('capture:page', async (event, request: unknown) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
+  if (capturing) throw new Error('Capture already running')
+  capturing = true
+  try { return await capturePage(validateCaptureRequest(request)) } finally { capturing = false }
 })
 if (!app.requestSingleInstanceLock()) app.quit()
 else {

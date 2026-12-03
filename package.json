@@ -15,9 +15,12 @@
     "check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test packages/core/test/*.test.ts",
-    "package:win": "pnpm build && electron-builder --win nsis portable --x64 --publish never"
+    "package:win": "pnpm browser:install && pnpm build && electron-builder --win nsis portable --x64 --publish never",
+    "browser:install": "node scripts/install-browser.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "playwright": "^1.56.1"
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
@@ -73,6 +76,15 @@
         "repo": "website-comparison-runner",
         "private": false
       }
+    ],
+    "extraResources": [
+      {
+        "from": ".playwright",
+        "to": "playwright"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/playwright*/**/*"
     ]
   }
 }

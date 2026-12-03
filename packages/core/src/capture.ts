@@ -1,0 +1,35 @@
+import { randomUUID } from 'node:crypto'
+import { chromium } from 'playwright'
+import { validateCaptureRequest, type CaptureResult, type CaptureRequest } from './index'
+export async function capturePage(input: CaptureRequest, signal?: AbortSignal): Promise<CaptureResult> {
+  const request = validateCaptureRequest(input)
+  signal?.throwIfAborted()
+  const browser = await chromium.launch({ headless: true })
+  const abort = () => { void browser.close().catch(() => undefined) }
+  signal?.addEventListener('abort', abort, { once: true })
+  try {
+    signal?.throwIfAborted()
+    const context = await browser.newContext({ viewport: request.viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', acceptDownloads: false, serviceWorkers: 'block' })
+    const page = await context.newPage()
+    page.setDefaultTimeout(15000)
+    const warnings: string[] = []
+    const warn = (s:string) => { if (warnings.length < 100) warnings.push(s.slice(0, 500)) }
+    page.on('pageerror', error => warn(error.message))
+    page.on('console', msg => { if (msg.type() === 'error') warn(msg.text()) })
+    page.on('requestfailed', req => warn('Request failed: '+new URL(req.url()).origin))
+    const response = await page.goto(request.url, { waitUntil: 'load', timeout: 30000 })
+    if (!response || response.status() >= 400) throw new Error('Navigation failed: '+(response?.status() ?? 'no response'))
+    await page.evaluate(async () => { await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))]) })
+    const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))
+    if (request.fullPage && (dimensions.width > 16000 || dimensions.height > 16000 || dimensions.width * dimensions.height > 32000000)) throw new Error('Full-page image is too large; use viewport capture')
+    const nodes = await page.evaluate(() => Array.from(document.body.querySelectorAll('*')).filter(el => !['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName)).slice(0,10000).map(el => {
+      const parts:string[] = []; let node:Element|null = el
+      while (node && node !== document.body) { const parent:Element|null = node.parentElement; parts.unshift(node.tagName.toLowerCase()+':nth-child('+(parent ? Array.from(parent.children).indexOf(node)+1 : 1)+')'); node = parent }
+      const rect = el.getBoundingClientRect(); const style = getComputedStyle(el)
+      return { path: parts.join(' > '), tag: el.tagName.toLowerCase(), text: Array.from(el.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent??'').join(' ').replace(/\s+/g,' ').trim().slice(0,2000), attributes: Object.fromEntries(Array.from(el.attributes).filter(a=>['id','class','role','href','src','type','name','required','disabled','aria-label','aria-hidden','alt','title'].includes(a.name)).map(a=>[a.name,a.value.slice(0,2000)])), rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}, styles: Object.fromEntries(['color','background-color','font-size','font-family','display','visibility','padding','margin','border'].map(k=>[k,style.getPropertyValue(k)])) }
+    }))
+    const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', timeout:30000 })
+    signal?.throwIfAborted()
+    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl:page.url(),capturedAt:new Date().toISOString(),browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage}, screenshot:screenshot.toString('base64'),nodes,status:response.status(),warnings }
+  } finally { signal?.removeEventListener('abort',abort); await browser.close().catch(()=>undefined) }
+}
