@@ -1,6 +1,10 @@
 name: CI
 on:
   workflow_call:
+    inputs:
+      build_installer:
+        type: boolean
+        default: true
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,26 +13,71 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 35
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version_only: ${{ steps.classify.outputs.version_only }}
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'changeset-release/master' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.user.login == 'github-actions[bot]'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify version-only changes
+        id: classify
+        shell: bash
+        env:
+          CANDIDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'changeset-release/master' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.user.login == 'github-actions[bot]' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          version_only=false
+          if [ "$CANDIDATE" = true ]; then
+            version_only=$(node scripts/version-only.mjs "$BASE_SHA" HEAD)
+          fi
+          echo "version_only=$version_only" >> "$GITHUB_OUTPUT"
+  windows:
+    # Preserve the required check name, even when the fast path runs on Linux.
+    needs: classify
+    if: ${{ always() && !cancelled() }}
+    runs-on: ${{ needs.classify.outputs.version_only == 'true' && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 35
+    steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        run: exit 1
+      - name: Version-only validation passed
+        if: needs.classify.outputs.version_only == 'true'
+        run: echo "Verified version-only Changesets PR; installer will be built after merge."
+      - uses: actions/checkout@v4
+        if: needs.classify.outputs.version_only != 'true'
       - uses: pnpm/action-setup@v4
+        if: needs.classify.outputs.version_only != 'true'
       - uses: actions/setup-node@v4
+        if: needs.classify.outputs.version_only != 'true'
         with:
           node-version: 24
       - run: pnpm install --no-frozen-lockfile
+        if: needs.classify.outputs.version_only != 'true'
       - run: pnpm check
+        if: needs.classify.outputs.version_only != 'true'
       - run: pnpm lint
+        if: needs.classify.outputs.version_only != 'true'
       - run: pnpm test
+        if: needs.classify.outputs.version_only != 'true'
+      - run: node --test scripts/version-only.test.mjs
+        if: needs.classify.outputs.version_only != 'true'
       - run: pnpm browser:install chromium firefox webkit
+        if: needs.classify.outputs.version_only != 'true'
       - run: pnpm browser:smoke chromium firefox webkit
+        if: needs.classify.outputs.version_only != 'true'
       - name: Build compact development installer
+        if: needs.classify.outputs.version_only != 'true' && (inputs.build_installer != false || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI'))
         run: pnpm package:win:dev
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
+        if: needs.classify.outputs.version_only != 'true' && (inputs.build_installer != false || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI'))
         with:
           name: windows-x64
           path: release/website-comparison-runner-setup-*-x64.exe
