@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { discoverPaths } from '../../packages/core/src/discovery'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
 import { CaptureStore } from './capture-store'
@@ -61,6 +62,7 @@ function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow
 ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing)throw new Error('Capture already running');return runs.start(p,n)})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
 app.on('before-quit',()=>runs.cancel())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
