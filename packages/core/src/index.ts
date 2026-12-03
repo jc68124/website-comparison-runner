@@ -1,0 +1,25 @@
+export interface Viewport { width: number; height: number }
+export interface CaptureRequest { url: string; viewport: Viewport; fullPage: boolean }
+export interface CaptureManifest {
+  id: string
+  requestedUrl: string
+  finalUrl: string
+  capturedAt: string
+  browserVersion: string
+  viewport: Viewport
+  fullPage: boolean
+}
+export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
+export interface DesktopApi { appInfo(): Promise<AppInfo> }
+
+export function validateCaptureRequest(value: unknown): CaptureRequest {
+  if (!value || typeof value !== 'object') throw new Error('Capture request is required')
+  const input = value as Partial<CaptureRequest>
+  if (typeof input.url !== 'string') throw new Error('URL is required')
+  const url = new URL(input.url)
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use an HTTP(S) URL without embedded credentials')
+  const v = input.viewport
+  if (!v || ![v.width, v.height].every(n => Number.isInteger(n) && n >= 200 && n <= 3840)) throw new Error('Viewport dimensions must be integers from 200 to 3840')
+  if (typeof input.fullPage !== 'boolean') throw new Error('fullPage must be boolean')
+  return { url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage }
+}
