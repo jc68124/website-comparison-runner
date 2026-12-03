@@ -63,7 +63,7 @@ function App() {
   return <div className="min-h-screen">
     <nav className="toolbar" aria-label="Workspace"><Logo/>
       {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
-      {(update?.state==='available'||update?.state==='downloading'||update?.state==='downloaded')&&<button type="button" className="btn btn-outline btn-small ml-auto" disabled={busy} onClick={()=>setTab('settings')}>{update.state==='downloaded'?'Update ready · Restart and install':update.state==='downloading'?'Downloading update'+(update.percent===undefined?'…':' · '+Math.round(update.percent)+'%'):'Update available'}{update.version?' · Version '+update.version:''}</button>}
+      {(update?.state==='available'||update?.state==='downloading'||update?.state==='downloaded')&&<button type="button" className="btn btn-outline btn-small ml-auto" disabled={busy} onClick={()=>setTab('settings')}>{update.state==='downloaded'?'Update ready to install':update.state==='downloading'?'Downloading update'+(update.percent===undefined?'…':' · '+Math.round(update.percent)+'%'):'Update available'}{update.version?' · Version '+update.version:''}</button>}
       <span className={'text-xs text-zinc-500 '+(update&&['available','downloading','downloaded'].includes(update.state)?'':'ml-auto')}>{info?.version?'Version '+info.version:'Local workspace'}</span>
     </nav>
     <main className="mx-auto max-w-[1800px] space-y-2 px-2 py-2">
