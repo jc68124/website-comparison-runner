@@ -1,5 +1,16 @@
 # website-comparison-runner
 
+## 0.4.0
+
+### Minor Changes
+
+- 2f028aa: Automatically detect installed browsers on startup, limit comparison selectors to available browsers, make collection browser matrices opt-in, support discovery using the selected browser, and improve collection progress feedback.
+- d95974a: Open comparisons in a dedicated full-window workspace, simplify scrolling, add screenshot panning and first-difference navigation, improve DOM inspection, default new comparisons to zero colour tolerance, center quick comparison actions, and introduce a logo and maximized startup.
+
+  Compact URL collection editing into single-line pairs with inline target actions, remove nested URL-list scrolling, and tighten application spacing.
+
+  Check and download application updates automatically, add in-app restart and install with an unsigned-release confirmation, and display consistent status, version and distribution labels.
+
 ## 0.3.0
 
 ### Minor Changes
