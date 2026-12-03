@@ -89,15 +89,17 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 .matrix-table th { position: static; white-space: normal; overflow-wrap:anywhere; }
 
 .collection-progress { flex-shrink:0; margin:.5rem .625rem 0; background: #18181b; border:1px solid #ffffff1a; border-radius:.5rem; padding:.65rem .8rem; display:flex; flex-direction:column; gap:.5rem; }
-.collection-progress-track { display:block; appearance:none; width:100%; height:.6rem; border:0; border-radius:999px; overflow:hidden; background:#27272a; }
-.collection-progress-track::-webkit-progress-bar { background:#27272a; border-radius:999px; }
-.collection-progress-track::-webkit-progress-value { background:#818cf8; border-radius:999px; transition:width .25s ease; }
-.collection-progress-track.completed::-webkit-progress-value { background:#34d399; }
-.collection-progress-track.failed::-webkit-progress-value { background:#fb7185; }
-.collection-progress-track.cancelled::-webkit-progress-value { background:#fbbf24; }
+.progress-track { display:block; width:100%; height:.6rem; border-radius:999px; overflow:hidden; background:#27272a; }
+.progress-fill { height:100%; border-radius:999px; background:#818cf8; transition:width .25s ease; }
+.progress-track.completed .progress-fill { background:#34d399; }
+.progress-track.failed .progress-fill { background:#fb7185; }
+.progress-track.cancelled .progress-fill { background:#fbbf24; }
+.progress-track.indeterminate .progress-fill { width:35%; animation:progress-sweep 1.3s ease-in-out infinite alternate; }
+@keyframes progress-sweep { from { transform:translateX(-100%); } to { transform:translateX(286%); } }
+.update-progress { border:1px solid #ffffff1a; background:#09090b; border-radius:.5rem; padding:.55rem .75rem; display:flex; flex-direction:column; gap:.4rem; }
 .progress-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:#818cf8; }
 .progress-dot.completed { background:#34d399; }.progress-dot.failed { background:#fb7185; }.progress-dot.cancelled { background:#fbbf24; }
-@media(prefers-reduced-motion:reduce){.collection-progress-track::-webkit-progress-value{transition:none}}
+@media(prefers-reduced-motion:reduce){.progress-fill{transition:none}.progress-track.indeterminate .progress-fill{animation:none}}
 
 .url-pair-table input[aria-invalid=true] { border-color:#fb7185; }
 .pair-error { color:#fda4af; font-size:.7rem; line-height:1rem; margin:.15rem 0 0; }
