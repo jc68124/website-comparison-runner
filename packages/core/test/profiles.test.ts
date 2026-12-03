@@ -14,3 +14,17 @@ test('explicit URL groups reject invalid targets and duplicates',()=>{
   assert.throws(()=>planProfile({...profile,groups:[{reference:'https://a.test',targets:['file:///tmp/test']}]}))
   assert.throws(()=>planProfile({...profile,groups:[{reference:'https://a.test',targets:['https://b.test','https://b.test/']}]}))
 })
+
+test('browser matrix reuses each reference browser across target browsers',()=>{
+ const cases=planProfile({...defaultProfile,paths:['/a','/b'],targets:['https://a.test','https://b.test'],browserPairs:[{reference:'chromium',target:'firefox'},{reference:'chromium',target:'webkit'},{reference:'firefox',target:'firefox'}]})
+ assert.equal(cases.length,4);assert.equal(cases[0].reference.browser,'chromium');assert.equal(cases[0].targets.length,4);assert.deepEqual(cases[0].targets.map(t=>t.browser),['firefox','firefox','webkit','webkit']);assert.equal(cases.reduce((n,c)=>n+c.targets.length,0),12)
+})
+test('browser matrix works with explicitly paired URLs',()=>{
+ const cases=planProfile({...defaultProfile,mode:'urls',groups:[{reference:'https://a.test/old',targets:['https://b.test/new']}],browserPairs:[{reference:'chrome',target:'edge'}]})
+ assert.equal(cases[0].reference.url,'https://a.test/old');assert.equal(cases[0].targets[0].url,'https://b.test/new');assert.equal(cases[0].targets[0].browser,'edge')
+})
+test('rejects empty and duplicate browser matrices',()=>{
+ assert.throws(()=>planProfile({...defaultProfile,browserPairs:[]}))
+ const pair={reference:'chromium',target:'chromium'} as const
+ assert.throws(()=>planProfile({...defaultProfile,browserPairs:[pair,pair]}))
+})
