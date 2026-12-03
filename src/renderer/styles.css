@@ -98,3 +98,7 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 .progress-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:#818cf8; }
 .progress-dot.completed { background:#34d399; }.progress-dot.failed { background:#fb7185; }.progress-dot.cancelled { background:#fbbf24; }
 @media(prefers-reduced-motion:reduce){.collection-progress-track::-webkit-progress-value{transition:none}}
+
+.url-pair-table input[aria-invalid=true] { border-color:#fb7185; }
+.pair-error { color:#fda4af; font-size:.7rem; line-height:1rem; margin:.15rem 0 0; }
+.url-placeholder td:first-child { color:#71717a; }

@@ -1,4 +1,5 @@
 import { DEFAULT_COLOUR_TOLERANCE, validateCaptureRequest, type CaptureRequest, type CaptureRules, type ComparisonResult } from './index'
+import {normalizeUrlGroups} from './url-groups'
 import {validateBrowser,browserLabels,type BrowserId} from './browsers'
 export interface BrowserPair {reference:BrowserId;target:BrowserId}
 export const defaultBrowserPairs:BrowserPair[]=[{reference:'chromium',target:'chromium'}]
@@ -23,10 +24,9 @@ function planUrls(p:Profile):ComparisonCase[]{
   if(!p||typeof p.name!=='string'||!p.name.trim())throw new Error('Name is required')
   if(!Number.isFinite(p.tolerance)||p.tolerance<0||p.tolerance>1)throw new Error('Invalid tolerance')
   if(p.mode==='urls'){
-    if(!Array.isArray(p.groups)||p.groups.length<1||p.groups.length>200)throw new Error('Specify 1–200 URL groups')
+    const groups=normalizeUrlGroups(p.groups)
     const request=(url:string)=>validateCaptureRequest({url,viewport:p.viewport,fullPage:p.fullPage,rules:p.rules})
-    return p.groups.map((group,i)=>{
-      if(!group||!Array.isArray(group.targets)||group.targets.length<1||group.targets.length>10)throw new Error('Each URL group requires 1–10 targets')
+    return groups.map((group,i)=>{
       const reference=request(group.reference),targets=group.targets.map(request)
       if(new Set(targets.map(t=>t.url)).size!==targets.length)throw new Error('Duplicate target in URL group '+(i+1))
       return {label:reference.url,reference,targets}
