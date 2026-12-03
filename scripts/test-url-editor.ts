@@ -50,9 +50,9 @@ async function main(){
     }
     await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
     const editor=page.locator('[data-url-pair-editor]')
-    const rows=editor.locator('tbody > tr')
+    const rows=editor.locator('[data-url-pair-rows] > [data-url-pair-row]')
     async function verify(count:number){
-      try{await page.waitForFunction(n=>document.querySelectorAll('[data-url-pair-editor]').length===1&&document.querySelectorAll('.url-pair-table').length===1&&document.querySelectorAll('.url-pair-table > tbody > tr').length===n,count,{timeout:5000})}catch{
+      try{await page.waitForFunction(n=>document.querySelectorAll('[data-url-pair-editor]').length===1&&document.querySelectorAll('.url-pair-table').length===1&&document.querySelectorAll('[data-url-pair-rows]').length===1&&document.querySelectorAll('[data-url-pair-rows] > [data-url-pair-row]').length===n&&document.querySelectorAll('[data-url-pair-row]').length===n,count,{timeout:5000})}catch{
         throw new Error('Expected '+count+' rows in one editor; found '+await rows.count()+' rows, '+await editor.count()+' editors and '+await page.locator('.url-pair-table').count()+' tables.')
       }
       assert.equal(await page.getByText('Paste two URL lists',{exact:true}).count(),1)
@@ -91,6 +91,25 @@ async function main(){
     console.log('Saved collection reopened with all URLs intact')
     await page.getByRole('button',{name:'Remove URL pair 13',exact:true}).click()
     await verify(13)
+    assert.equal(await page.getByLabel('Reference URL 13',{exact:true}).inputValue(),'')
+    await page.getByRole('button',{name:'Remove URL pair 4',exact:true}).click()
+    await verify(12)
+    assert.equal(await page.getByLabel('Reference URL 4',{exact:true}).inputValue(),'https://a.test/5')
+    assert.equal(await page.getByLabel('Target URL 4.1',{exact:true}).inputValue(),'https://b.test/5')
+    await page.getByLabel('Reference URL 12',{exact:true}).fill('https://a.test/new')
+    await verify(12)
+    await page.getByLabel('Target URL 12.1',{exact:true}).fill('https://b.test/new')
+    await verify(13)
+    await page.getByRole('button',{name:'Remove target 1.2',exact:true}).click()
+    await verify(13)
+    assert.equal(await page.getByLabel('Target URL 1.2',{exact:true}).count(),0)
+    await page.getByRole('button',{name:'Save collection',exact:true}).click()
+    await page.getByText('Collection saved',{exact:true}).waitFor()
+    const revised=await page.evaluate(()=>JSON.parse(localStorage.getItem('profiles')??'[]'))
+    assert.equal(revised[0].groups.length,12)
+    assert.equal(revised[0].groups[3].reference,'https://a.test/5')
+    assert.equal(revised[0].groups[11].reference,'https://a.test/new')
+    assert.equal(revised[0].groups[0].targets.length,1)
     assert.deepEqual(errors,[])
     console.log('URL editor UI regression passed')
   }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}

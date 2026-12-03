@@ -1,17 +1,17 @@
-import {useState} from 'react'
-import {httpUrl,isBlankUrlGroup,urlEditorRows,urlGroupIssues,updateUrlEditorRow,removeUrlEditorRow,MAX_URL_GROUPS,MAX_URL_TARGETS,type UrlGroupIssues} from '../../packages/core/src/url-groups'
+import {useRef,useState} from 'react'
+import {httpUrl,isBlankUrlGroup,urlDraftRows,urlEditorRows,urlGroupIssues,updateUrlEditorRow,removeUrlEditorRow,MAX_URL_GROUPS,MAX_URL_TARGETS,type UrlGroupIssues} from '../../packages/core/src/url-groups'
 import type {UrlGroup} from '../../packages/core/src/profiles'
 
 function UrlPairRow({group,index,placeholder,showErrors,onChange,onRemove}:{group:UrlGroup;index:number;placeholder:boolean;showErrors:boolean;onChange:(group:UrlGroup)=>void;onRemove:()=>void}){
   const issues:UrlGroupIssues=showErrors?urlGroupIssues(group):{targets:{}}
   const referenceError=issues.reference
-  return <tr className={placeholder?'url-placeholder':undefined} data-url-pair-row="">
-    <td className="text-zinc-400 tabular-nums">{index+1}</td>
-    <td>
+  return <div role="row" className={'url-pair-grid-row'+(placeholder?' url-placeholder':'')} data-url-pair-row="">
+    <div role="cell" className="text-zinc-400 tabular-nums">{index+1}</div>
+    <div role="cell">
       <input type="url" aria-invalid={!!referenceError} aria-describedby={referenceError?'pair-ref-error-'+index:undefined} aria-label={'Reference URL '+(index+1)} placeholder="https://reference.example.com/page" value={group.reference} onChange={e=>onChange({...group,reference:e.target.value})}/>
       {referenceError&&<p className="pair-error" id={'pair-ref-error-'+index}>{referenceError}</p>}
-    </td>
-    <td>
+    </div>
+    <div role="cell">
       <div className="space-y-1">
         {group.targets.map((target,j)=><div key={j}>
           <div className="flex items-center gap-1">
@@ -22,17 +22,38 @@ function UrlPairRow({group,index,placeholder,showErrors,onChange,onRemove}:{grou
         </div>)}
       </div>
       {issues.group&&<p className="pair-error">{issues.group}</p>}
-    </td>
-    <td><div className="flex items-center gap-1">
+    </div>
+    <div role="cell"><div className="flex items-center gap-1">
       <button type="button" className="btn btn-outline btn-small" title="Add another target to this reference" aria-label={'Add target to pair '+(index+1)} disabled={group.targets.length>=MAX_URL_TARGETS||isBlankUrlGroup(group)} onClick={()=>onChange({...group,targets:[...group.targets,'']})}>+ Target</button>
       <button type="button" className="pair-icon text-zinc-400 hover:text-rose-300" title="Remove URL pair" aria-label={'Remove URL pair '+(index+1)} disabled={placeholder} onClick={onRemove}><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4 4l1 10h6l1-10M7 7v4m2-4v4"/></svg></button>
-    </div></td>
-  </tr>
+    </div></div>
+  </div>
 }
 export function UrlPairs({groups,onChange,showErrors=false}:{groups:UrlGroup[];onChange:(groups:UrlGroup[])=>void;showErrors?:boolean}){
   const [left,setLeft]=useState(''),[right,setRight]=useState(''),[error,setError]=useState('')
+  const draft=urlDraftRows(groups)
   const rows=urlEditorRows(groups)
-  const entered=groups.filter(g=>!isBlankUrlGroup(g))
+  const entered=draft.filter(g=>!isBlankUrlGroup(g))
+  // IDs are editor-only. Preserve a row's identity across URL edits and
+  // deletions; never use the shifting array index as the React key.
+  const identity=useRef({next:0,keys:new WeakMap<UrlGroup,string>(),placeholder:'row-0'}).current
+  const allocate=()=> 'row-'+(++identity.next)
+  function rowKey(group:UrlGroup,index:number){
+    if(index>=draft.length)return identity.placeholder
+    let key=identity.keys.get(group)
+    if(!key){key=allocate();identity.keys.set(group,key)}
+    return key
+  }
+  function changeRow(index:number,next:UrlGroup,key:string){
+    const updated=updateUrlEditorRow(draft,index,next)
+    if(updated[index]===next){
+      identity.keys.set(next,key)
+      if(index===draft.length)identity.placeholder=allocate()
+    }else if(index===updated.length&&isBlankUrlGroup(next)){
+      identity.placeholder=key
+    }
+    onChange(updated)
+  }
   function paste(){
     const lines=(s:string)=>s.trim().split(/\r?\n/).map(s=>s.trim())
     const a=lines(left),b=lines(right)
@@ -54,11 +75,19 @@ export function UrlPairs({groups,onChange,showErrors=false}:{groups:UrlGroup[];o
       <button type="button" className="btn btn-outline btn-small" onClick={paste}>Add paired URLs</button>{error&&<p className="alert-error mt-2" role="alert">{error}</p>}
     </details>
     <div className="rounded-md border border-white/10">
-      <table className="data-table url-pair-table">
-        <colgroup><col className="pair-number"/><col/><col/><col className="pair-actions"/></colgroup>
-        <thead><tr><th scope="col">#</th><th scope="col">Reference URL</th><th scope="col">Target URL(s)</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{rows.map((group,index)=><UrlPairRow key={index} group={group} index={index} placeholder={index===rows.length-1&&isBlankUrlGroup(group)} showErrors={showErrors} onChange={next=>onChange(updateUrlEditorRow(groups,index,next))} onRemove={()=>onChange(removeUrlEditorRow(groups,index))}/>)}</tbody>
-      </table>
+      <div role="table" aria-label="Paired URLs" className="url-pair-table">
+        <div role="rowgroup">
+          <div role="row" className="url-pair-grid-row url-pair-grid-header">
+            <div role="columnheader">#</div><div role="columnheader">Reference URL</div><div role="columnheader">Target URL(s)</div><div role="columnheader">Actions</div>
+          </div>
+        </div>
+        <div role="rowgroup" data-url-pair-rows="">
+          {rows.map((group,index)=>{
+            const key=rowKey(group,index),placeholder=index>=draft.length
+            return <UrlPairRow key={key} group={group} index={index} placeholder={placeholder} showErrors={showErrors} onChange={next=>changeRow(index,next,key)} onRemove={()=>onChange(removeUrlEditorRow(draft,index))}/>
+          })}
+        </div>
+      </div>
     </div>
   </div>
 }
