@@ -6,7 +6,7 @@ export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
   const first=PNG.sync.read(a), second=PNG.sync.read(b)
   const width=Math.max(first.width,second.width),height=Math.max(first.height,second.height)
   if(width*height>32000000)throw new Error('Comparison image is too large')
-  function pad(source:PNG){const result=new PNG({width,height});source.bitblt(result,0,0,source.width,source.height,0,0);return result}
+  function pad(source:ReturnType<typeof PNG.sync.read>){const result=new PNG({width,height});for(let y=0;y<source.height;y++){const offset=y*source.width*4;source.data.copy(result.data,y*width*4,offset,offset+source.width*4)}return result}
   const left=pad(first),right=pad(second),diff=new PNG({width,height})
   let changedPixels=pixelmatch(left.data,right.data,diff.data,width,height,{threshold:tolerance})
   // Padding is transparent; explicitly count pixels only present on one side.
