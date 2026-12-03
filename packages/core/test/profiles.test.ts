@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {defaultProfile,planProfile} from '../src/profiles'
+import {defaultProfile,planProfile,isMatrixRun,resultBrowserLabel} from '../src/profiles'
 test('builds reference against all targets',()=>{const plan=planProfile({...defaultProfile,paths:['/a','/b'],targets:['https://a.test','https://b.test']});assert.equal(plan.length,2);assert.equal(plan[0].targets.length,2);assert.equal(plan[1].targets[1].url,'https://b.test/b')})
 test('rejects external path',()=>assert.throws(()=>planProfile({...defaultProfile,paths:['//other.test']})))
 
@@ -30,3 +30,5 @@ test('rejects empty and duplicate browser matrices',()=>{
 })
 
 test('new collections use zero colour tolerance',()=>assert.equal(defaultProfile.tolerance,0))
+
+test('ordinary run labels use a single browser and matrices retain explicit pairs',()=>{assert.equal(isMatrixRun({browserPairs:[{reference:'chrome',target:'chrome'}]}),false);assert.equal(isMatrixRun({browserMatrixEnabled:true,browserPairs:[{reference:'chrome',target:'chrome'}]}),true);assert.equal(resultBrowserLabel('chrome','chrome',false),'Google Chrome');assert.equal(resultBrowserLabel('chrome','chrome',true),'Google Chrome → Google Chrome');assert.equal(resultBrowserLabel('chrome','edge',false),'Google Chrome → Microsoft Edge')})

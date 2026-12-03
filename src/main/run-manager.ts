@@ -1,7 +1,8 @@
 import {randomUUID} from 'node:crypto'
-import {capturePage} from '../../packages/core/src/capture'
-import {compareCaptures} from '../../packages/core/src/visual'
-import {planProfile,type Profile,type RunState,type CaseResult} from '../../packages/core/src/profiles'
+import {availableParallelism} from 'node:os'
+import {CaptureBrowserPool} from '../../packages/core/src/capture-pool'
+import {ComparisonPool} from './comparison-pool'
+import {planProfile,isMatrixRun,type Profile,type RunState,type CaseResult} from '../../packages/core/src/profiles'
 import type {CaptureStore} from './capture-store'
 export class RunManager {
   private controller?:AbortController
@@ -12,10 +13,16 @@ export class RunManager {
   cancel(){this.controller?.abort()}
   start(profile:Profile,concurrency:number):string{
     if(this.active)throw new Error('A run is already active')
-    if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4)throw new Error('Concurrency must be 1–4')
+    if(!Number.isInteger(concurrency)||concurrency<1||concurrency>8)throw new Error('Concurrency must be 1–8')
     const cases=planProfile(profile),id=randomUUID(),controller=new AbortController()
+    const parallelPages=Math.min(concurrency,cases.length)
+    const threads=Math.max(1,Math.min(2,parallelPages,availableParallelism()-1))
+    const browserPool=new CaptureBrowserPool(controller.signal)
+    const comparisonPool=new ComparisonPool(threads)
+    const abort=()=>{void comparisonPool.close()}
+    controller.signal.addEventListener('abort',abort,{once:true})
     this.controller=controller
-    const state:RunState={id,tolerance:profile.tolerance,status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
+    const state:RunState={id,tolerance:profile.tolerance,browserMatrixEnabled:isMatrixRun(profile),concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
     this.state=state
     const record=(r:CaseResult)=>{state.results.push(r);state.completed++}
     let next=0
@@ -24,14 +31,26 @@ export class RunManager {
         const index=next++;if(index>=cases.length)return
         const item=cases[index]
         let a
-        try{a=await capturePage(item.reference,controller.signal);await this.store.save(a)}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)});continue}
+        try{a=await browserPool.capture(item.reference);await this.store.save(a)}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)});continue}
         for(const target of item.targets){
           if(controller.signal.aborted)return
-          try{const b=await capturePage(target,controller.signal);await this.store.save(b);const comparison=compareCaptures(a,b,profile.tolerance);record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison:{...comparison,visual:{...comparison.visual,diff:'',mask:undefined}}})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)})}
+          try{const b=await browserPool.capture(target);await this.store.save(b);const comparison=await comparisonPool.compare(a,b,profile.tolerance);if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)})}
         }
       }
     }
-    void Promise.all(Array.from({length:Math.min(concurrency,cases.length)},worker)).then(()=>{state.status=controller.signal.aborted?'cancelled':'completed'}).catch(e=>{state.status='failed';state.error=String(e)}).finally(()=>{if(this.controller===controller)this.controller=undefined})
+    void (async()=>{
+      let failure:unknown
+      try{await Promise.all(Array.from({length:parallelPages},worker))}
+      catch(error){failure=error;controller.abort()}
+      finally{
+        controller.signal.removeEventListener('abort',abort)
+        await Promise.all([browserPool.close(),comparisonPool.close()])
+        state.finishedAt=Date.now()
+        state.status=failure?'failed':controller.signal.aborted?'cancelled':'completed'
+        if(failure)state.error=String(failure)
+        if(this.controller===controller)this.controller=undefined
+      }
+    })()
     return id
   }
 }

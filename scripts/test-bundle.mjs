@@ -9,9 +9,12 @@ const dir = await mkdtemp(resolve('.bundle-test-'))
 try {
   const outfile = join(dir, 'visual.test.cjs')
   await build({ ...bundleOptions, entryPoints: ['packages/core/test/visual.test.ts'], outfile })
-  const result = spawnSync(electron, ['--test', outfile], {
+  await build({ ...bundleOptions, external: [], entryPoints: ['src/main/comparison-worker.ts'], outfile: join(dir,'comparison-worker.cjs') })
+  const workerTest=join(dir,'comparison-pool.test.cjs')
+  await build({ ...bundleOptions, entryPoints: ['packages/core/test/comparison-pool.test.ts'], outfile: workerTest })
+  const result = spawnSync(electron, ['--test', outfile,workerTest], {
     stdio: 'inherit',
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', WCR_WORKER_TEST_DIR:dir },
     timeout: 60000,
   })
   if (result.error) throw result.error

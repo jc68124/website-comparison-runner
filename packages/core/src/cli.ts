@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {parseArgs} from 'node:util'
 import {capturePage} from './capture'
 import {compareCaptures} from './visual'
-import {planProfile,type Profile,type RunState} from './profiles'
+import {planProfile,isMatrixRun,type Profile,type RunState} from './profiles'
 import {buildReport} from './report'
 async function main(){
   const args=parseArgs({options:{profile:{type:'string'},out:{type:'string',default:'comparison-results'},'max-diff':{type:'string',default:'0'},'fail-dom':{type:'boolean',default:false},help:{type:'boolean',short:'h'}},strict:true})
@@ -16,7 +16,7 @@ async function main(){
   const cases=planProfile(profile)
   const id=randomUUID(),out=join(resolve(args.values.out!),id)
   await mkdir(out,{recursive:true})
-  const state:RunState={id,status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
+  const state:RunState={id,browserMatrixEnabled:isMatrixRun(profile),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
   let failed=false
   const save=async(shot:Awaited<ReturnType<typeof capturePage>>)=>{await writeFile(join(out,shot.manifest.id+'.png'),Buffer.from(shot.screenshot,'base64'));await writeFile(join(out,shot.manifest.id+'.json'),JSON.stringify({...shot,screenshot:undefined},null,2))}
   for(const item of cases){

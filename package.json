@@ -87,7 +87,8 @@
     ],
     "asarUnpack": [
       "**/node_modules/playwright/**/*",
-      "**/node_modules/playwright-core/**/*"
+      "**/node_modules/playwright-core/**/*",
+      "out/comparison-worker.cjs"
     ],
     "compression": "normal"
   }
