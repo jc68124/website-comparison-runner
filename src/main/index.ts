@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { buildReport } from '../../packages/core/src/report'
 import { resultKey } from '../../packages/core/src/profiles'
 import { BrowserManager } from './browser-manager'
+import { distribution } from '../../packages/core/src/presentation'
 import { UpdateManager } from './updates'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
@@ -40,13 +41,13 @@ function createWindow(): void {
   mainWindow.webContents.on('will-navigate', event => event.preventDefault())
   mainWindow.webContents.on('will-attach-webview', event => event.preventDefault())
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.once('ready-to-show', () => { mainWindow?.maximize(); mainWindow?.show() })
   mainWindow.on('closed', () => { mainWindow = null })
   void mainWindow.loadURL(trustedUrl)
 }
 ipcMain.handle('app:info', (event): AppInfo => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
-  return { version: app.getVersion(), platform: process.platform, portable, dataDirectory: app.getPath('userData') }
+  return { version: app.getVersion(), platform: process.platform, portable, distribution:distribution(app.isPackaged,portable), dataDirectory: app.getPath('userData') }
 })
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
 const runs = new RunManager(store)
@@ -92,12 +93,12 @@ ipcMain.handle('updates:check',event=>{trusted(event);return updates.check()})
 ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()})
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})
 ipcMain.handle('updates:download',event=>{trusted(event);return updates.download()})
-ipcMain.handle('updates:install',event=>{trusted(event);updates.install()})
-app.on('before-quit',()=>{runs.cancel();browsers.cancel()})
+ipcMain.handle('updates:install',event=>{trusted(event);return updates.install()})
+app.on('before-quit',()=>{updates.beforeQuit();runs.cancel();browsers.cancel()})
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
-  void app.whenReady().then(createWindow)
+  void app.whenReady().then(()=>{createWindow();void updates.check();const timer=setInterval(()=>void updates.check(),4*60*60*1000);timer.unref()})
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   app.on('activate', () => { if (!mainWindow) createWindow() })
 }

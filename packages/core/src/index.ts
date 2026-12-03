@@ -14,7 +14,7 @@ export interface CaptureManifest {
   fullPage: boolean
   rules?: CaptureRules
 }
-export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
+export interface AppInfo { distribution:'installed'|'development'|'portable'; version: string; platform: string; portable: boolean; dataDirectory: string }
 export interface DesktopApi { appInfo(): Promise<AppInfo>; browserInventory(): Promise<BrowserInventory>; refreshBrowsers(): Promise<BrowserInventory>; installBrowser(id:BrowserId): Promise<void>; removeBrowser(id:BrowserId): Promise<void>;  capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
@@ -32,7 +32,8 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
 
-export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
+export const DEFAULT_COLOUR_TOLERANCE=0
+export interface VisualDiff { firstChange?:{x:number;y:number}; changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
 export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
@@ -71,4 +72,4 @@ export function validateJourney(input:unknown):JourneyStep[]{
   })
 }
 
-export interface UpdateStatus { state:'idle'|'checking'|'current'|'available'|'downloading'|'downloaded'|'error'|'unsupported'; version?:string; message?:string; percent?:number; canInstall:boolean }
+export interface UpdateStatus { state:'idle'|'checking'|'current'|'available'|'downloading'|'downloaded'|'error'|'unsupported'; version?:string; message?:string; percent?:number; canInstall:boolean; publisherConfigured:boolean }

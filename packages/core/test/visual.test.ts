@@ -21,3 +21,6 @@ test('highlight mask includes pixels outside the smaller capture',()=>{
   assert.equal(mask.width,3);assert.ok(mask.data[11]>0);assert.ok(mask.data[23]>0)
   assert.equal(mask.data[3],0)
 })
+
+test('default tolerance detects small colour changes',()=>{assert.equal(compareImages(image(100),image(101)).changedPixels,4);assert.equal(compareImages(image(100),image(101),0.1).changedPixels,0)})
+test('first visual change has image coordinates',()=>{const left=new PNG({width:3,height:3});left.data.fill(255);const right=new PNG({width:3,height:3});right.data.fill(255);right.data.set([0,0,0,255],(2*3+1)*4);assert.deepEqual(compareImages(PNG.sync.write(left),PNG.sync.write(right)).firstChange,{x:1,y:2});assert.equal(compareImages(image(0),image(0)).firstChange,undefined)})
