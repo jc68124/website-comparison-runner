@@ -3,6 +3,7 @@ import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
 import { buildReport } from '../../packages/core/src/report'
 import { resultKey } from '../../packages/core/src/profiles'
+import { UpdateManager } from './updates'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
 import { CaptureStore } from './capture-store'
@@ -42,6 +43,7 @@ ipcMain.handle('app:info', (event): AppInfo => {
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
 const runs = new RunManager(store)
 let capturing = false
+const updates=new UpdateManager(()=>capturing||runs.active)
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if (capturing || runs.active) throw new Error('Capture already running')
@@ -73,6 +75,11 @@ ipcMain.handle('report:export',async(event,approved:unknown)=>{
   await writeFile(choice.filePath,buildReport(state,selected),'utf8')
   return true
 })
+ipcMain.handle('updates:check',event=>{trusted(event);return updates.check()})
+ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()})
+ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})
+ipcMain.handle('updates:download',event=>{trusted(event);return updates.download()})
+ipcMain.handle('updates:install',event=>{trusted(event);updates.install()})
 app.on('before-quit',()=>runs.cancel())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {

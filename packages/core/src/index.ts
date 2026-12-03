@@ -12,7 +12,7 @@ export interface CaptureManifest {
   rules?: CaptureRules
 }
 export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number):Promise<string[]>; exportReport(approved:string[]):Promise<boolean> }
+export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')
@@ -67,3 +67,5 @@ export function validateJourney(input:unknown):JourneyStep[]{
     }
   })
 }
+
+export interface UpdateStatus { state:'idle'|'checking'|'current'|'available'|'downloading'|'downloaded'|'error'|'unsupported'; version?:string; message?:string; percent?:number; canInstall:boolean }
