@@ -17,7 +17,7 @@ function App() {
   const [opacity,setOpacity] = useState(50)
   const [shot,setShot] = useState<CaptureResult>()
   const [busy,setBusy] = useState(false)
-  async function run() { setBusy(true); setError(''); try { setResult(undefined); const a=await window.desktop.capture({url,viewport:{width:1440,height:900},fullPage:true}); setReference(a); const b=await window.desktop.capture({url:targetUrl,viewport:{width:1440,height:900},fullPage:true});setShot(b);setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance)) } catch(e) { setError(String(e)) } finally { setBusy(false) } }
+  async function run() { setBusy(true); setError(''); try { setResult(undefined); setShot(undefined); setReference(undefined); const a=await window.desktop.capture({url,viewport:{width:1440,height:900},fullPage:true}); setReference(a); const b=await window.desktop.capture({url:targetUrl,viewport:{width:1440,height:900},fullPage:true});setShot(b);setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance)) } catch(e) { setError(String(e)) } finally { setBusy(false) } }
   const [info, setInfo] = useState<AppInfo>()
   const [error, setError] = useState('')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')

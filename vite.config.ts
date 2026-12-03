@@ -1,3 +1,3 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-export default defineConfig({ root: 'src/renderer', base: './', plugins: [react()], build: { outDir: '../../out/renderer', emptyOutDir: true }, server: { host: '127.0.0.1', port: 5173, strictPort: true } })
+export default defineConfig({ root: 'src/renderer', base: './', plugins: [react(), { name: 'dev-csp', apply: 'serve', transformIndexHtml: { order: 'pre', handler(html) { return html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'") } } }], build: { outDir: '../../out/renderer', emptyOutDir: true }, server: { host: '127.0.0.1', port: 5173, strictPort: true } })

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import type {UpdateStatus} from '../../../packages/core/src/index'
+import type {UpdateStatus} from '../../packages/core/src/index'
 export function UpdatePanel(){
   const [status,setStatus]=useState<UpdateStatus>(),[error,setError]=useState('')
   useEffect(()=>{let active=true;const poll=()=>void window.desktop.updateStatus().then(s=>{if(active)setStatus(s)}).catch(()=>undefined);poll();const timer=setInterval(poll,1500);return()=>{active=false;clearInterval(timer)}},[])

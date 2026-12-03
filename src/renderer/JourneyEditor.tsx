@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {validateJourney,type JourneyStep} from '../../../packages/core/src/index'
+import {validateJourney,type JourneyStep} from '../../packages/core/src/index'
 export function JourneyEditor({steps,onChange}:{steps:JourneyStep[];onChange:(steps:JourneyStep[])=>void}){
   const [draft,setDraft]=useState(JSON.stringify(steps,null,2)),[error,setError]=useState('')
   function apply(){try{onChange(validateJourney(JSON.parse(draft)));setError('')}catch(e){setError(String(e))}}
