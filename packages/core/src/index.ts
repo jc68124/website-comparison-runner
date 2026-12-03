@@ -10,7 +10,7 @@ export interface CaptureManifest {
   fullPage: boolean
 }
 export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult> }
+export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')
@@ -26,3 +26,6 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
 
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
+
+export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; dimensionsChanged:boolean }
+export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; warnings:string[] }
