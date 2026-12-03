@@ -1,4 +1,3 @@
-import {chromium} from 'playwright'
 import {validateCaptureRequest} from './index'
 export function internalPath(raw:string,base:string):string|null{
   try{const url=new URL(raw,base),origin=new URL(base).origin;if(url.origin!==origin||url.username||url.password||!['http:','https:'].includes(url.protocol)||url.search||/\.(?:pdf|zip|png|jpe?g|svg|mp4|exe|docx?)$/i.test(url.pathname)||/(?:^|\/)(?:logout|log-out|signout|sign-out|delete|remove|unsubscribe|checkout|purchase|reset|activate|admin)(?:\/|$)/i.test(url.pathname))return null;return url.pathname}catch{return null}
@@ -7,7 +6,8 @@ export async function discoverPaths(url:string,limit:number):Promise<string[]>{
   const request=validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false})
   if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Discovery limit must be 1–100')
   const root=new URL(request.url),origin=root.origin
-  const browser=await chromium.launch({headless:true})
+  const { chromium } = await import('playwright')
+  const browser = await chromium.launch({headless:true})
   const paths=new Set<string>(),queue=[root.pathname],seen=new Set<string>()
   const deadline=Date.now()+90000
   try{
