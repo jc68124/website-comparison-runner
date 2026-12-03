@@ -1,4 +1,4 @@
-import { validateCaptureRequest, type CaptureRequest, type CaptureRules, type ComparisonResult } from './index'
+import { DEFAULT_COLOUR_TOLERANCE, validateCaptureRequest, type CaptureRequest, type CaptureRules, type ComparisonResult } from './index'
 import {validateBrowser,browserLabels,type BrowserId} from './browsers'
 export interface BrowserPair {reference:BrowserId;target:BrowserId}
 export const defaultBrowserPairs:BrowserPair[]=[{reference:'chromium',target:'chromium'}]
@@ -14,7 +14,7 @@ export interface UrlGroup { reference:string; targets:string[] }
 export interface Profile { browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
 export interface ComparisonCase { label:string; reference:CaptureRequest; targets:CaptureRequest[] }
 export interface CaseResult { referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
-export const defaultProfile:Profile={name:'New profile',reference:'https://example.com',targets:['https://example.org'],paths:['/'],viewport:{width:1440,height:900},fullPage:true,tolerance:0.1}
+export const defaultProfile:Profile={name:'New profile',reference:'https://example.com',targets:['https://example.org'],paths:['/'],viewport:{width:1440,height:900},fullPage:true,tolerance:DEFAULT_COLOUR_TOLERANCE}
 function planUrls(p:Profile):ComparisonCase[]{
   if(!p||typeof p.name!=='string'||!p.name.trim())throw new Error('Name is required')
   if(!Number.isFinite(p.tolerance)||p.tolerance<0||p.tolerance>1)throw new Error('Invalid tolerance')

@@ -12,7 +12,7 @@
     "height": 900
   },
   "fullPage": true,
-  "tolerance": 0.1,
+  "tolerance": 0,
   "rules": {
     "maskSelectors": [],
     "ignoreAttributes": []

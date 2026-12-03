@@ -28,3 +28,5 @@ test('rejects empty and duplicate browser matrices',()=>{
  const pair={reference:'chromium',target:'chromium'} as const
  assert.throws(()=>planProfile({...defaultProfile,browserPairs:[pair,pair]}))
 })
+
+test('new collections use zero colour tolerance',()=>assert.equal(defaultProfile.tolerance,0))

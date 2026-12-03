@@ -68,7 +68,8 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "website-comparison-runner-${version}-${arch}-${ext}"
+      "artifactName": "website-comparison-runner-${version}-${arch}-${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

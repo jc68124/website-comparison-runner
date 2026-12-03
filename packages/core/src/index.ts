@@ -32,7 +32,8 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
 
-export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
+export const DEFAULT_COLOUR_TOLERANCE=0
+export interface VisualDiff { firstChange?:{x:number;y:number}; changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
 export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }

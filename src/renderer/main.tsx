@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { AppInfo, DesktopApi, CaptureResult, ComparisonResult } from '../../packages/core/src/index'
+import { DEFAULT_COLOUR_TOLERANCE, type AppInfo, type DesktopApi, type CaptureResult, type ComparisonResult } from '../../packages/core/src/index'
 import './styles.css'
+import { Logo } from './Logo'
+import { ResultsWorkspace, WorkspaceProgress } from './ResultsWorkspace'
 import { ComparisonInspector } from './ComparisonInspector'
 import { ColourTolerance } from './ColourTolerance'
 import { BrowserSelect } from './BrowserSelect'
@@ -21,7 +23,7 @@ const png = (data: string) => 'data:image/png;base64,' + data
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
 function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
-  return <figure className="screen-frame max-h-[60vh]"><figcaption className="screen-caption"><span className="font-semibold text-white">{label}</span> · {shot.manifest.finalUrl}</figcaption>
+  return <figure className="screen-frame !overflow-hidden"><figcaption className="screen-caption"><span className="font-semibold text-white">{label}</span> · {shot.manifest.finalUrl}</figcaption>
     <img className="screenshot" alt={label+' website'} src={png(shot.screenshot)}/>
   </figure>
 }
@@ -34,8 +36,9 @@ function App() {
   const [targetUrl,setTargetUrl] = useState('https://example.org')
   const [reference,setReference] = useState<CaptureResult>()
   const [result,setResult] = useState<ComparisonResult>()
-  const [tolerance,setTolerance] = useState(0.1)
+  const [tolerance,setTolerance] = useState(DEFAULT_COLOUR_TOLERANCE)
   const [shot,setShot] = useState<CaptureResult>()
+  const [showResults,setShowResults]=useState(false)
   const [busy,setBusy] = useState(false)
   const [stage,setStage] = useState('')
   const [info,setInfo] = useState<AppInfo>()
@@ -43,7 +46,7 @@ function App() {
   const [infoError,setInfoError] = useState('')
   useEffect(() => { window.desktop.appInfo().then(setInfo).catch(e=>setInfoError(message(e))) }, [])
   async function run() {
-    setBusy(true); setError(''); setResult(undefined); setShot(undefined); setReference(undefined)
+    setShowResults(true); setBusy(true); setError(''); setResult(undefined); setShot(undefined); setReference(undefined)
     try {
       const options={viewport:{width:1440,height:900},fullPage:true}
       setStage('Capturing reference…')
@@ -54,8 +57,9 @@ function App() {
       setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance))
     } catch(e) { setError(message(e)) } finally { setBusy(false); setStage('') }
   }
+  function swap(){setUrl(targetUrl);setTargetUrl(url);setReferenceBrowser(targetBrowser);setTargetBrowser(referenceBrowser)}
   return <div className="min-h-screen">
-    <nav className="toolbar" aria-label="Workspace">
+    <nav className="toolbar" aria-label="Workspace"><Logo/>
       {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
       <span className="ml-auto text-xs text-zinc-500">{info?.version?'v'+info.version:'Local workspace'}</span>
     </nav>
@@ -68,14 +72,14 @@ function App() {
             <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
               <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
               <label className="field-label">Target URL<input type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)}/></label>
-              <BrowserSelect label="Reference browser" value={referenceBrowser} onChange={setReferenceBrowser}/><BrowserSelect label="Target browser" value={targetBrowser} onChange={setTargetBrowser}/><details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
-              <div className="flex items-end justify-end gap-3 pb-1"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare pages'}</button></div>
+              <div className="col-span-2 flex flex-wrap gap-2"><button type="button" className="btn btn-outline btn-small" onClick={swap}>⇄ Swap reference and target</button><button type="button" className="btn btn-outline btn-small" onClick={()=>setTargetUrl(url)}>Use reference URL as target</button></div><BrowserSelect label="Reference browser" value={referenceBrowser} onChange={setReferenceBrowser}/><BrowserSelect label="Target browser" value={targetBrowser} onChange={setTargetBrowser}/><details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
+              <div className="quick-actionbar col-span-2"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare pages'}</button><div className="justify-self-end">{result&&reference&&shot&&<button type="button" className="btn btn-outline btn-small" onClick={()=>setShowResults(true)}>View last comparison</button>}</div></div>
             </fieldset>
           </form>
           {busy&&<p role="status" className="mt-3 text-sm text-indigo-200">{stage}</p>}
           {error&&<div role="alert" className="alert-error mt-3"><p className="font-semibold">Comparison failed</p><p className="mt-1 text-xs">{error}</p></div>}
         </section>
-        {result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:!busy&&(reference||shot)&&<section className="card p-4"><h2 className="mb-3 font-semibold">Captured pages</h2><div className="grid grid-cols-2 gap-3">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div></section>}
+        {showResults&&<ResultsWorkspace title="Quick comparison" busy={busy} onBack={()=>setShowResults(false)}>{busy?<WorkspaceProgress stage={stage||'Preparing comparison…'} detail={stage.startsWith('Capturing reference')?url:stage.startsWith('Capturing target')?targetUrl:undefined}/>:result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:<div className="result-scroll p-4 space-y-3"><p role="alert" className="alert-error">{error||'Comparison could not be completed.'}</p>{(reference||shot)&&<div className="grid grid-cols-2 gap-3">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div>}</div>}</ResultsWorkspace>}
       </>}
       {tab==='profiles'&&<ProfilesPanel/>}
       {tab==='history'&&<HistoryPanel/>}

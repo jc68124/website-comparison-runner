@@ -1,8 +1,8 @@
 import { compareDom } from './dom'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
-import type { CaptureResult, ComparisonResult, VisualDiff } from './index'
-export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
+import { DEFAULT_COLOUR_TOLERANCE, type CaptureResult, type ComparisonResult, type VisualDiff } from './index'
+export function compareImages(a:Buffer,b:Buffer,tolerance=DEFAULT_COLOUR_TOLERANCE):VisualDiff {
   if(!Number.isFinite(tolerance)||tolerance<0||tolerance>1)throw new Error('Tolerance must be between 0 and 1')
   const first=PNG.sync.read(a), second=PNG.sync.read(b)
   const width=Math.max(first.width,second.width),height=Math.max(first.height,second.height)
@@ -20,10 +20,11 @@ export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
   // Reuse the exact counted red pixels; grayscale context and yellow antialiasing
   // are not changes. Transparent pixels keep the original screenshots visible.
   const mask=new PNG({width,height})
+  let firstChange:VisualDiff['firstChange']
   for(let i=0;i<diff.data.length;i+=4){
-    if(diff.data[i]===255&&diff.data[i+1]===0&&diff.data[i+2]===0){mask.data[i]=255;mask.data[i+1]=35;mask.data[i+2]=75;mask.data[i+3]=155}
+    if(diff.data[i]===255&&diff.data[i+1]===0&&diff.data[i+2]===0){firstChange??={x:(i/4)%width,y:Math.floor(i/4/width)};mask.data[i]=255;mask.data[i+1]=35;mask.data[i+2]=75;mask.data[i+3]=155}
   }
-  return {mask:PNG.sync.write(mask).toString('base64'),changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:PNG.sync.write(diff).toString('base64'),dimensionsChanged:first.width!==second.width||first.height!==second.height}
+  return {firstChange,mask:PNG.sync.write(mask).toString('base64'),changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:PNG.sync.write(diff).toString('base64'),dimensionsChanged:first.width!==second.width||first.height!==second.height}
 }
 export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number):ComparisonResult{
   const warnings:string[]=[]

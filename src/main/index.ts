@@ -40,7 +40,7 @@ function createWindow(): void {
   mainWindow.webContents.on('will-navigate', event => event.preventDefault())
   mainWindow.webContents.on('will-attach-webview', event => event.preventDefault())
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.once('ready-to-show', () => { mainWindow?.maximize(); mainWindow?.show() })
   mainWindow.on('closed', () => { mainWindow = null })
   void mainWindow.loadURL(trustedUrl)
 }
