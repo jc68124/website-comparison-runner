@@ -3,12 +3,14 @@ import {availableParallelism} from 'node:os'
 import {CaptureBrowserPool} from '../../packages/core/src/capture-pool'
 import {ComparisonPool} from './comparison-pool'
 import {planProfile,isMatrixRun,type Profile,type RunState,type CaseResult} from '../../packages/core/src/profiles'
+import type {HistoryRecord} from '../../packages/core/src/history'
+import type {HistoryStore} from './history-store'
 import type {CaptureStore} from './capture-store'
 export class RunManager {
   private controller?:AbortController
   private state:RunState|null=null
-  constructor(private readonly store:CaptureStore){}
-  get active(){return this.state?.status==='running'}
+  constructor(private readonly store:CaptureStore,private readonly history:HistoryStore,private readonly version:string){}
+  get active(){return !!this.controller}
   snapshot(){return this.state}
   cancel(){this.controller?.abort()}
   start(profile:Profile,concurrency:number):string{
@@ -24,7 +26,12 @@ export class RunManager {
     this.controller=controller
     const state:RunState={id,tolerance:profile.tolerance,browserMatrixEnabled:isMatrixRun(profile),concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
     this.state=state
-    const record=(r:CaseResult)=>{state.results.push(r);state.completed++}
+    const historical:HistoryRecord={schema:1,kind:'collection',name:profile.name,createdAt:state.startedAt!,applicationVersion:this.version,state,profile:structuredClone(profile),parallelPages:concurrency,approved:[]}
+    let lastCheckpoint=0
+    let pending=Promise.resolve()
+    const checkpoint=()=>{lastCheckpoint=Date.now();pending=this.history.save(historical).catch(error=>{state.historyError='Could not save run history: '+String(error)})}
+    checkpoint()
+    const record=(r:CaseResult)=>{state.results.push(r);state.completed++;if(Date.now()-lastCheckpoint>=2000)checkpoint()}
     let next=0
     const worker=async()=>{
       while(!controller.signal.aborted){
@@ -45,9 +52,10 @@ export class RunManager {
       finally{
         controller.signal.removeEventListener('abort',abort)
         await Promise.all([browserPool.close(),comparisonPool.close()])
-        state.finishedAt=Date.now()
-        state.status=failure?'failed':controller.signal.aborted?'cancelled':'completed'
-        if(failure)state.error=String(failure)
+        await pending
+        const finished:RunState={...state,finishedAt:Date.now(),status:failure?'failed':controller.signal.aborted?'cancelled':'completed',error:failure?String(failure):undefined,historyError:undefined}
+        try{await this.history.save({...historical,state:finished})}catch(error){finished.historyError='Could not save run history: '+String(error)}
+        Object.assign(state,finished)
         if(this.controller===controller)this.controller=undefined
       }
     })()

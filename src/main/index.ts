@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
@@ -8,6 +9,8 @@ import { distribution } from '../../packages/core/src/presentation'
 import { UpdateManager } from './updates'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
+import { HistoryStore } from './history-store'
+import { summaryResult,type HistoryRecord,type QuickSettings } from '../../packages/core/src/history'
 import { CaptureStore } from './capture-store'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -15,7 +18,7 @@ import { pathToFileURL } from 'node:url'
 import { ComparisonPool } from './comparison-pool'
 import { capturePage } from '../../packages/core/src/capture'
 import { validateCaptureRequest, preferredBrowser, browsersReady } from '../../packages/core/src/index'
-import type { AppInfo } from '../../packages/core/src/index'
+import type { AppInfo,CaptureResult } from '../../packages/core/src/index'
 
 const portable = !!process.env.PORTABLE_EXECUTABLE_DIR
 if (portable) {
@@ -50,11 +53,44 @@ ipcMain.handle('app:info', (event): AppInfo => {
   return { version: app.getVersion(), platform: process.platform, portable, distribution:distribution(app.isPackaged,portable), dataDirectory: app.getPath('userData') }
 })
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
-const runs = new RunManager(store)
+const history=new HistoryStore(join(app.getPath('userData'),'history'))
+const runs = new RunManager(store,history,app.getVersion())
 let capturing = false
 let comparing = 0
 const comparisons=new ComparisonPool(1)
 const updates=new UpdateManager(()=>capturing||comparing>0||runs.active||browsers.active)
+let quickStage=''
+ipcMain.handle('quick:stage',event=>{trusted(event);return quickStage})
+ipcMain.handle('quick:run',async(event,input:QuickSettings)=>{
+  trusted(event);browserIdle()
+  const referenceRequest=validateCaptureRequest(input?.reference),targetRequest=validateCaptureRequest(input?.target)
+  const tolerance=input?.tolerance
+  if(!Number.isFinite(tolerance)||tolerance<0||tolerance>1)throw new Error('Invalid colour tolerance')
+  const inventory=browsers.snapshot()
+  const referenceBrowser=referenceRequest.browser??preferredBrowser(inventory),targetBrowser=targetRequest.browser??preferredBrowser(inventory)
+  if(!browsersReady(inventory,[referenceBrowser,targetBrowser]))throw new Error('Select available browsers in Settings.')
+  const quick={reference:{...referenceRequest,browser:referenceBrowser},target:{...targetRequest,browser:targetBrowser},tolerance}
+  const id=randomUUID(),startedAt=Date.now()
+  const record:HistoryRecord={schema:1,kind:'quick',name:referenceRequest.url,createdAt:startedAt,applicationVersion:app.getVersion(),quick,approved:[],state:{id,startedAt,tolerance,status:'running',total:1,completed:0,results:[]}}
+  let reference:CaptureResult|undefined,target:CaptureResult|undefined
+  capturing=true
+  const row=()=>({label:referenceRequest.url,target:targetRequest.url,referenceBrowser,targetBrowser,referenceId:reference?.manifest.id,targetId:target?.manifest.id})
+  try{
+    await history.save(record)
+    quickStage='Capturing reference…';reference=await capturePage(quick.reference);await store.save(reference)
+    quickStage='Capturing target…';target=await capturePage(quick.target);await store.save(target)
+    quickStage='Comparing captures…'
+    const result=await comparisons.compare(reference,target,tolerance,true)
+    record.state.results=[summaryResult({...row(),comparison:result})];record.state.completed=1;record.state.status='completed'
+    return {reference,target,result}
+  }catch(error){record.state.status='failed';record.state.completed=1;record.state.results=[{...row(),error:error instanceof Error?error.message:String(error)}];throw error}
+  finally{record.state.finishedAt=Date.now();try{await history.save(record)}finally{capturing=false;quickStage=''}}
+})
+ipcMain.handle('history:list',event=>{trusted(event);return history.list()})
+ipcMain.handle('history:load',(event,id:unknown)=>{trusted(event);return history.load(id)})
+ipcMain.handle('history:delete',(event,id:unknown)=>{trusted(event);if(runs.active||capturing)throw new Error('Finish the active run first');return history.remove(id)})
+ipcMain.handle('history:approve',(event,id:unknown,keys:unknown)=>{trusted(event);return history.approve(id,keys)})
+ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved)})
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if (capturing || comparing>0 || runs.active || browsers.active) throw new Error('Capture already running')
@@ -80,9 +116,7 @@ ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(captur
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
 ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
-ipcMain.handle('report:export',async(event,approved:unknown)=>{
-  trusted(event)
-  const state=runs.snapshot()
+async function exportState(state:import('../../packages/core/src/profiles').RunState|null,approved:unknown){
   if(!state||state.status==='running'||!Array.isArray(approved)||approved.some(x=>typeof x!=='string'))throw new Error('No completed run or invalid approvals')
   const allowed=new Set(state.results.filter(r=>r.comparison).map(resultKey))
   const selected=new Set<string>(approved.filter(x=>allowed.has(x)))
@@ -91,7 +125,8 @@ ipcMain.handle('report:export',async(event,approved:unknown)=>{
   if(choice.canceled||!choice.filePath)return false
   await writeFile(choice.filePath,buildReport(state,selected),'utf8')
   return true
-})
+}
+ipcMain.handle('report:export',async(event,approved:unknown)=>{trusted(event);const state=runs.snapshot();if(!state)throw new Error('No run');if(state.status==='running')throw new Error('Run is still active');if(state.historyError)return exportState(state,approved);const keys=await history.approve(state.id,approved);return exportState(state,keys)})
 ipcMain.handle('updates:check',event=>{trusted(event);return updates.check()})
 ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()})
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})
@@ -101,7 +136,7 @@ app.on('before-quit',()=>{updates.beforeQuit();runs.cancel();browsers.cancel();v
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
-  void app.whenReady().then(()=>{void browsers.refresh().catch(error=>console.error('Startup browser check failed',error));createWindow();void updates.check();const timer=setInterval(()=>void updates.check(),4*60*60*1000);timer.unref()})
+  void app.whenReady().then(async()=>{await history.recover().catch(error=>console.error('History recovery failed',error));void browsers.refresh().catch(error=>console.error('Startup browser check failed',error));createWindow();void updates.check();const timer=setInterval(()=>void updates.check(),4*60*60*1000);timer.unref()})
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   app.on('activate', () => { if (!mainWindow) createWindow() })
 }
