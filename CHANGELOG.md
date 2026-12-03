@@ -1,5 +1,16 @@
 # website-comparison-runner
 
+## 0.6.0
+
+### Minor Changes
+
+- 7c848d7: Persist quick comparisons and collection runs locally, including original configuration, comparison summaries and review approvals. Reopen historical results and snapshots, filter and search runs, export evidence and reuse original settings.
+
+### Patch Changes
+
+- aac6fba: Keep the paired URL editor flat, with a single transient blank row and a browser regression test for consecutive pair entry, extra targets and saving.
+- 3efce16: Use consistent styled progress indicators for collection runs and software update downloads, including an indeterminate state when download progress is not yet known.
+
 ## 0.5.0
 
 ### Minor Changes
