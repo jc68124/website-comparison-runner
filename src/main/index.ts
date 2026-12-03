@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { RunManager } from './run-manager'
+import type { Profile } from '../../packages/core/src/profiles'
 import { CaptureStore } from './capture-store'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -39,10 +41,11 @@ ipcMain.handle('app:info', (event): AppInfo => {
   return { version: app.getVersion(), platform: process.platform, portable, dataDirectory: app.getPath('userData') }
 })
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
+const runs = new RunManager(store)
 let capturing = false
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
-  if (capturing) throw new Error('Capture already running')
+  if (capturing || runs.active) throw new Error('Capture already running')
   capturing = true
   try { const result = await capturePage(validateCaptureRequest(request)); await store.save(result); return result } finally { capturing = false }
 })
@@ -54,6 +57,11 @@ ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, toleranc
 })
 ipcMain.handle('capture:list',event=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.list()})
 ipcMain.handle('capture:load',(event,id:unknown)=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.load(id)})
+function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender')}
+ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing)throw new Error('Capture already running');return runs.start(p,n)})
+ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
+ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
+app.on('before-quit',()=>runs.cancel())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
