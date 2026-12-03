@@ -13,3 +13,7 @@ export function managedBrowser(value:unknown):ManagedBrowserId{
 }
 export interface BrowserEntry {id:BrowserId;state:'unknown'|'ready'|'unavailable';version?:string;message?:string}
 export interface BrowserInventory {entries:BrowserEntry[];directory:string;operation?:{id?:BrowserId;kind:'refresh'|'install'|'remove';message:string}}
+
+export function readyBrowsers(inventory:BrowserInventory|undefined):BrowserId[]{return browserIds.filter(id=>inventory?.entries.some(e=>e.id===id&&e.state==='ready'))}
+export function preferredBrowser(inventory:BrowserInventory|undefined):BrowserId|undefined{return readyBrowsers(inventory)[0]}
+export function browsersReady(inventory:BrowserInventory|undefined,ids:readonly (BrowserId|undefined)[]):boolean{return !!inventory&&!inventory.operation&&ids.length>0&&ids.every(id=>id!==undefined&&readyBrowsers(inventory).includes(id))}
