@@ -1,29 +1,54 @@
 import assert from 'node:assert/strict'
-import {resolve} from 'node:path'
-import {build,preview} from 'vite'
+import {resolve,extname,sep} from 'node:path'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {once} from 'node:events'
+import {build} from 'vite'
 process.env.PLAYWRIGHT_BROWSERS_PATH=resolve('.playwright')
 async function main(){
   await build()
-  const server=await preview({preview:{host:'127.0.0.1',port:0,strictPort:true}})
+  const root=resolve('out/renderer')
   const {chromium}=await import('playwright')
+  // Serve the exact built assets without Vite preview's base-path handling.
+  const server=createServer(async(req,res)=>{
+    try{
+      const pathname=new URL(req.url??'/','http://127.0.0.1').pathname
+      const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname))
+      if(!path.startsWith(root+sep)){res.writeHead(403).end();return}
+      const body=await readFile(path)
+      const types:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
+      res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'}).end(body)
+    }catch{res.writeHead(404).end('Not found')}
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
   let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined
   try{
     browser=await chromium.launch({headless:true})
     const page=await browser.newPage()
     const errors:string[]=[]
-    page.on('pageerror',e=>errors.push(e.message))
-    await page.addInitScript(()=>{
+    page.on('pageerror',e=>{errors.push(e.message);console.error('Renderer exception:',e.stack??e.message)})
+    page.on('console',m=>{if(m.type()==='error')console.error('Renderer console:',m.text())})
+    page.on('requestfailed',r=>console.error('Renderer request failed:',r.url(),r.failure()?.errorText))
+    page.on('response',r=>{if(r.status()>=400)console.error('Renderer HTTP error:',r.status(),r.url())})
+    // A literal browser script avoids Node/tsx-generated helper references
+    // (such as __name) inside serialized functions passed to Playwright.
+    await page.addInitScript({content:`
       Object.defineProperty(window,'desktop',{value:{
-        appInfo:async()=>({version:'test',platform:'win32',distribution:'development',dataDirectory:'test'}),
-        updateStatus:async()=>({state:'idle',canInstall:false}),
+        appInfo:async()=>({version:'test',platform:'win32',portable:false,distribution:'development',dataDirectory:'test'}),
+        updateStatus:async()=>({state:'idle',canInstall:false,publisherConfigured:false}),
         browserInventory:async()=>({directory:'test',entries:[{id:'chromium',state:'ready'}]}),
         runState:async()=>null
       }})
-    })
-    const address=server.httpServer.address()
-    if(!address||typeof address==='string')throw new Error('No preview address')
-    await page.goto('http://127.0.0.1:'+address.port)
-    await page.getByRole('button',{name:'URL collections',exact:true}).click()
+    `})
+    const address=server.address()
+    if(!address||typeof address==='string')throw new Error('No test server address')
+    const response=await page.goto('http://127.0.0.1:'+address.port+'/')
+    assert.equal(response?.status(),200)
+    try{await page.locator('nav[aria-label="Workspace"]').waitFor({timeout:10000})}catch{
+      throw new Error('Renderer did not start. Errors: '+JSON.stringify(errors)+'; body: '+(await page.locator('body').innerText()).slice(0,500))
+    }
+    await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
     const editor=page.locator('[data-url-pair-editor]')
     const rows=editor.locator('tbody > tr')
     async function verify(count:number){
@@ -49,13 +74,13 @@ async function main(){
     assert.equal(saved[0].groups.length,13)
     assert.equal(saved[0].groups[0].targets.length,2)
     await page.reload()
-    await page.getByRole('button',{name:'URL collections',exact:true}).click()
+    await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
     await page.getByLabel('Saved collection',{exact:true}).selectOption('New collection')
     await verify(14)
     await page.getByRole('button',{name:'Remove URL pair 13',exact:true}).click()
     await verify(13)
     assert.deepEqual(errors,[])
     console.log('URL editor UI regression passed')
-  }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.httpServer.close(error=>error?reject(error):resolve()))}
+  }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})
