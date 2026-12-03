@@ -36,7 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: pnpm install --no-frozen-lockfile --ignore-scripts
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Check validated master revision
         id: revision
         shell: bash
@@ -92,11 +94,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-windows
         with:
-          node-version: 24
-      - run: pnpm install --no-frozen-lockfile
+          packaging: 'true'
       - run: pnpm package:win:dev
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -123,11 +123,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-windows
         with:
-          node-version: 24
-      - run: pnpm install --no-frozen-lockfile
+          packaging: 'true'
       - run: pnpm package:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
