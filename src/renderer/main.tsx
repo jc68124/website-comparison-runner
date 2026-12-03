@@ -4,6 +4,8 @@ import type { AppInfo, DesktopApi, CaptureResult, ComparisonResult } from '../..
 import './styles.css'
 import { ComparisonInspector } from './ComparisonInspector'
 import { ColourTolerance } from './ColourTolerance'
+import { BrowserSelect } from './BrowserSelect'
+import type { BrowserId } from '../../packages/core/src/browsers'
 import { BrowserPanel } from './BrowserPanel'
 import { UpdatePanel } from './UpdatePanel'
 import { HistoryPanel } from './HistoryPanel'
@@ -27,6 +29,8 @@ function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
 function App() {
   const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
+  const [referenceBrowser,setReferenceBrowser]=useState<BrowserId>('chromium')
+  const [targetBrowser,setTargetBrowser]=useState<BrowserId>('chromium')
   const [targetUrl,setTargetUrl] = useState('https://example.org')
   const [reference,setReference] = useState<CaptureResult>()
   const [result,setResult] = useState<ComparisonResult>()
@@ -43,9 +47,9 @@ function App() {
     try {
       const options={viewport:{width:1440,height:900},fullPage:true}
       setStage('Capturing reference…')
-      const a=await window.desktop.capture({url,...options}); setReference(a)
+      const a=await window.desktop.capture({url,...options,browser:referenceBrowser}); setReference(a)
       setStage('Capturing target…')
-      const b=await window.desktop.capture({url:targetUrl,...options}); setShot(b)
+      const b=await window.desktop.capture({url:targetUrl,...options,browser:targetBrowser}); setShot(b)
       setStage('Comparing captures…')
       setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance))
     } catch(e) { setError(message(e)) } finally { setBusy(false); setStage('') }
@@ -59,13 +63,13 @@ function App() {
       {tab==='quick'&&<>
         <section className="card p-4">
           <h1 className="text-base font-semibold text-white">Quick comparison</h1>
-          <p className="field-description mt-1">Compare two live pages. Install Chromium in <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('settings')}>Settings → Browsers</button> before the first capture. For multiple URL pairs or repeatable runs, use <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('profiles')}>URL collections</button>.</p>
+          <p className="field-description mt-1">Compare two live pages. Install a managed browser or check system browsers in <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('settings')}>Settings → Browsers</button> before the first capture. For multiple URL pairs or repeatable runs, use <button type="button" className="text-indigo-200 hover:underline" disabled={busy} onClick={()=>setTab('profiles')}>URL collections</button>.</p>
           <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
             <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
               <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
               <label className="field-label">Target URL<input type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)}/></label>
-              <details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
-              <div className="flex items-end justify-end gap-3 pb-1"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare websites'}</button></div>
+              <BrowserSelect label="Reference browser" value={referenceBrowser} onChange={setReferenceBrowser}/><BrowserSelect label="Target browser" value={targetBrowser} onChange={setTargetBrowser}/><details className="options col-span-2"><summary>Visual comparison settings · {Math.round(tolerance*100)}% colour tolerance</summary><ColourTolerance value={tolerance} onChange={setTolerance}/></details>
+              <div className="flex items-end justify-end gap-3 pb-1"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare pages'}</button></div>
             </fieldset>
           </form>
           {busy&&<p role="status" className="mt-3 text-sm text-indigo-200">{stage}</p>}

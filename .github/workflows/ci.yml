@@ -67,9 +67,9 @@ jobs:
         if: needs.classify.outputs.version_only != 'true'
       - run: node --test scripts/version-only.test.mjs
         if: needs.classify.outputs.version_only != 'true'
-      - run: pnpm browser:install
+      - run: pnpm browser:install chromium firefox webkit
         if: needs.classify.outputs.version_only != 'true'
-      - run: pnpm browser:smoke
+      - run: pnpm browser:smoke chromium firefox webkit
         if: needs.classify.outputs.version_only != 'true'
       - name: Build compact development installer
         if: needs.classify.outputs.version_only != 'true' && (inputs.build_installer != false || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI'))

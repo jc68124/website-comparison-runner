@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
+import {browserLabels} from '../../packages/core/src/browsers'
 import type {CaptureResult,ComparisonResult,DomChange,DomNode} from '../../packages/core/src/index'
 type View='side'|'diff'|'overlay'|'dom'
 type Zoom='width'|'page'|number
@@ -51,7 +52,7 @@ export function ComparisonInspector({reference,target,result}:{reference:Capture
   const targetPath=selected?.targetPath??(selected&&selected.kind!=='removed'?selected.path:undefined)
   const refNode=reference.nodes.find(n=>n.path===refPath),targetNode=target.nodes.find(n=>n.path===targetPath)
   const mask=highlight?result.visual.mask:undefined
-  const panes=[{label:'Reference · '+reference.manifest.finalUrl,image:reference.screenshot,mask,rect:view==='dom'?refNode?.rect:undefined},{label:'Target · '+target.manifest.finalUrl,image:target.screenshot,mask,rect:view==='dom'?targetNode?.rect:undefined}]
+  const panes=[{label:'Reference · '+browserLabels[reference.manifest.browser??'chromium']+' '+reference.manifest.browserVersion+' · '+reference.manifest.finalUrl,image:reference.screenshot,mask,rect:view==='dom'?refNode?.rect:undefined},{label:'Target · '+browserLabels[target.manifest.browser??'chromium']+' '+target.manifest.browserVersion+' · '+target.manifest.finalUrl,image:target.screenshot,mask,rect:view==='dom'?targetNode?.rect:undefined}]
   const {width,height,changedPixels,ratio}=result.visual
   return <section className="card overflow-hidden">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><h2 className="font-semibold text-white">Comparison results</h2><p className="text-xs text-zinc-400">{width} × {height} px</p></div><div className="flex flex-wrap gap-2 text-xs tabular-nums"><span className={changedPixels||result.dom.length?'text-amber-200':'text-emerald-300'}>{changedPixels||result.dom.length?'Differences found':'No differences'}</span><span>{(ratio*100).toFixed(3)}% visual</span><span>{result.dom.length} DOM changes</span></div></header>
