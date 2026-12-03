@@ -29,7 +29,7 @@ let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 850, minHeight: 580, show: false,
+    width: 1280, height: 820, minWidth: 850, minHeight: 580, show: false, backgroundColor: '#09090b',
     title: 'Website Comparison Runner',
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true }
   })

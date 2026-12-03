@@ -1,6 +1,6 @@
 # Distribution and updates
 
-Windows x64 NSIS is the only new distribution format. PR CI runs checks and tests, installs the Chromium headless shell, runs a browser smoke test, and builds a self-contained per-user development installer. It uses store compression and disables differential packaging to reduce build time. The development installer can be larger than the normally compressed release build; artifacts are retained for seven days.
+Windows x64 NSIS is the only new distribution format. PR CI runs checks and tests, installs the Chromium headless shell, runs a browser smoke test, and builds a self-contained per-user development installer. It uses normal compression for a smaller installer and disables differential packaging to reduce build time. GitHub does not recompress the installer on upload. Artifacts are retained for seven days. For local development only, pnpm package:win:fast uses store compression when download size does not matter.
 
 Releases are manually dispatched from master only after the repo is public; the workflow creates a draft for human approval. Production builds use normal compression and include the installer, blockmap and update metadata where generated. No repository token is embedded in the executable.
 

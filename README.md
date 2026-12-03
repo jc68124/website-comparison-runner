@@ -16,7 +16,7 @@ pnpm test
 pnpm package:win:dev
 ```
 
-Windows x64 per-user NSIS installers are written to `release/`. PR CI uploads a fast development installer as the `windows-x64` artifact without publishing releases. The installer includes the Chromium headless shell; users do not need Node.js or a separately installed browser. Run `pnpm package:win` for a normal compressed release installer with update metadata. Single-file portable builds are discontinued. The public GitHub release feed is configured for future use; no access tokens are shipped to clients.
+Windows x64 per-user NSIS installers are written to `release/`. PR CI uploads a compressed development installer as the `windows-x64` artifact without publishing releases. The installer includes the Chromium headless shell; users do not need Node.js or a separately installed browser. Run `pnpm package:win` for a normal compressed release installer with update metadata. Single-file portable builds are discontinued. The public GitHub release feed is configured for future use; no access tokens are shipped to clients.
 
 ## Architecture
 

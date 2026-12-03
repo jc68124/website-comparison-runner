@@ -7,3 +7,5 @@ coverage/
 .playwright/
 
 comparison-results/
+
+.bundle-test-*/

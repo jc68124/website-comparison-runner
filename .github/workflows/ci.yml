@@ -23,7 +23,7 @@ jobs:
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test
-      - name: Build development installer (fast compression)
+      - name: Build compact development installer
         run: pnpm package:win:dev
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

@@ -1,1 +1,1 @@
-module.exports = { content: { relative: true, files: ['./index.html', './**/*.{ts,tsx}'] }, darkMode: 'class', theme: { extend: {} }, plugins: [] }
+module.exports = { content: { relative: true, files: ['./index.html', './**/*.{ts,tsx}'] }, theme: { extend: {} }, plugins: [] }

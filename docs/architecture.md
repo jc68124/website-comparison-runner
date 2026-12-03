@@ -14,5 +14,5 @@ The installer uses per-user NSIS. CI builds unsigned test artifacts. Public
 releases can later use GitHub's public release feed, with no token in the app.
 The repository is currently private: automated update downloads are not enabled.
 Use signing and explicit release approval before enabling automatic updates.
-The only supported new distribution is the per-user Windows installer. PRs use store compression and omit differential packages; release builds retain normal compression and update metadata.
+The only supported new distribution is the per-user Windows installer. PRs use normal compression and omit differential packages; release builds retain normal compression and update metadata. An optional local package:win:fast command uses store compression for speed at the expense of size.
 Commit a generated pnpm lockfile before moving CI to frozen installs.
