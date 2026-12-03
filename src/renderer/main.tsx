@@ -5,28 +5,104 @@ import './styles.css'
 import { UpdatePanel } from './UpdatePanel'
 import { HistoryPanel } from './HistoryPanel'
 import { ProfilesPanel } from './ProfilesPanel'
+
 declare global { interface Window { desktop: DesktopApi } }
+type Page = 'quick' | 'profiles' | 'history' | 'settings'
+type Inspector = 'side' | 'diff' | 'overlay' | 'dom'
+const tabs: {id: Page; label: string}[] = [
+  { id: 'quick', label: 'Quick comparison' }, { id: 'profiles', label: 'Profiles' },
+  { id: 'history', label: 'Snapshot history' }, { id: 'settings', label: 'Settings' },
+]
+const inspectors: {id: Inspector; label: string}[] = [
+  { id: 'side', label: 'Side by side' }, { id: 'diff', label: 'Visual diff' },
+  { id: 'overlay', label: 'Overlay' }, { id: 'dom', label: 'DOM changes' },
+]
+const png = (data: string) => 'data:image/png;base64,' + data
+const message = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
+  return <figure className="screen-frame"><figcaption className="screen-caption"><span className="font-semibold text-white">{label}</span> · {shot.manifest.finalUrl}</figcaption>
+    <img className="screenshot" alt={label+' website'} src={png(shot.screenshot)}/>
+  </figure>
+}
+
+function ComparisonInspector({reference,target,result}:{reference:CaptureResult;target:CaptureResult;result:ComparisonResult}) {
+  const [view,setView] = useState<Inspector>('side')
+  const [opacity,setOpacity] = useState(50)
+  const changed=result.visual.changedPixels>0||result.dom.length>0
+  return <section className="card overflow-hidden">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+      <div><h2 className="font-semibold text-white">Comparison results</h2><p className="mt-1 text-xs text-zinc-400">{result.visual.width} × {result.visual.height} px · Chromium {reference.manifest.browserVersion}</p></div>
+      <div className="flex flex-wrap gap-2 text-xs font-medium tabular-nums">
+        <span className={'rounded-md border px-2 py-1 '+(changed?'border-amber-400/30 bg-amber-500/10 text-amber-200':'border-emerald-400/30 bg-emerald-500/10 text-emerald-200')}>{changed?'Differences found':'No differences'}</span>
+        <span className="rounded-md border border-white/15 px-2 py-1">{(result.visual.ratio*100).toFixed(3)}% visual</span>
+        <span className="rounded-md border border-white/15 px-2 py-1">{result.dom.length} DOM changes</span>
+      </div>
+    </div>
+    <div className="space-y-3 p-4">
+      {result.warnings.map(w=><p key={w} className="alert-warning" role="status">{w}</p>)}
+      <div className="flex flex-wrap items-center gap-2" aria-label="Comparison view">{inspectors.map(item=><button key={item.id} type="button" className="btn btn-outline btn-small" aria-pressed={view===item.id} onClick={()=>setView(item.id)}>{item.label}{item.id==='dom'?' ('+result.dom.length+')':''}</button>)}</div>
+      {view==='side'&&<div className="grid grid-cols-2 gap-3"><Screenshot shot={reference} label="Reference"/><Screenshot shot={target} label="Target"/></div>}
+      {view==='diff'&&<figure className="screen-frame"><figcaption className="screen-caption">Pixel differences · changed areas highlighted in red</figcaption><img alt="Pixel differences" className="screenshot" src={png(result.visual.diff)}/></figure>}
+      {view==='overlay'&&<div className="space-y-2"><label className="flex items-center gap-3 text-xs text-zinc-400">Target opacity <input type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/><span className="tabular-nums">{opacity}%</span></label><div className="screen-frame relative"><img alt="Reference" className="screenshot" src={png(reference.screenshot)}/><img alt="Target overlay" className="screenshot absolute left-0 top-0" style={{opacity:opacity/100}} src={png(target.screenshot)}/></div></div>}
+      {view==='dom'&&(result.dom.length?<div className="max-h-[65vh] overflow-auto rounded-lg border border-white/10"><table className="data-table text-xs"><thead><tr><th>Change</th><th>Element / field</th><th>Reference</th><th>Target</th></tr></thead><tbody>{result.dom.map((d,i)=><tr key={i}><td className={d.kind==='added'?'text-emerald-300':d.kind==='removed'?'text-rose-300':'text-amber-200'}>{d.kind}</td><td className="max-w-xs break-all">{d.path}<span className="block text-zinc-400">{d.field}</span></td><td className="max-w-xs text-rose-300">{d.before??'—'}</td><td className="max-w-xs text-emerald-300">{d.after??'—'}</td></tr>)}</tbody></table></div>:<p className="rounded-lg border border-white/10 p-4 text-zinc-400">No DOM changes detected.</p>)}
+    </div>
+  </section>
+}
+
 function App() {
-  const [tab,setTab]=useState<'quick'|'profiles'|'history'>('quick')
+  const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
   const [targetUrl,setTargetUrl] = useState('https://example.org')
   const [reference,setReference] = useState<CaptureResult>()
   const [result,setResult] = useState<ComparisonResult>()
   const [tolerance,setTolerance] = useState(0.1)
-  const [view,setView] = useState<'side'|'diff'|'overlay'>('side')
-  const [opacity,setOpacity] = useState(50)
   const [shot,setShot] = useState<CaptureResult>()
   const [busy,setBusy] = useState(false)
-  async function run() { setBusy(true); setError(''); try { setResult(undefined); setShot(undefined); setReference(undefined); const a=await window.desktop.capture({url,viewport:{width:1440,height:900},fullPage:true}); setReference(a); const b=await window.desktop.capture({url:targetUrl,viewport:{width:1440,height:900},fullPage:true});setShot(b);setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance)) } catch(e) { setError(String(e)) } finally { setBusy(false) } }
-  const [info, setInfo] = useState<AppInfo>()
-  const [error, setError] = useState('')
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')
-  useEffect(() => { window.desktop.appInfo().then(setInfo).catch(e => setError(String(e))) }, [])
-  useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light') }, [dark])
-  return <div className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-    <header className="flex items-center justify-between border-b border-slate-300 px-6 py-4 dark:border-slate-800"><div><h1 className="text-lg font-semibold">Website Comparison Runner</h1><p className="text-xs text-slate-500">Local workspace</p></div><button className="rounded border px-3 py-1 text-sm dark:border-slate-700" onClick={() => setDark(!dark)}>{dark ? 'Light' : 'Dark'} mode</button></header>
-    <main className="mx-auto max-w-5xl space-y-5 p-6"><nav className="flex gap-2">{(['quick','profiles','history'] as const).map(t=><button key={t} disabled={busy} className={'rounded px-4 py-2 border '+(tab===t?'bg-blue-600 text-white':'')} onClick={()=>setTab(t)}>{t==='quick'?'Quick comparison':t==='profiles'?'Profiles':'History'}</button>)}</nav>{tab==='profiles'?<ProfilesPanel/>:tab==='history'?<HistoryPanel/>:<section className="rounded-xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h2 className="text-xl font-semibold">Workspace</h2><form className="mt-3 flex gap-2" onSubmit={e=>{e.preventDefault();void run()}}><input aria-label="Website URL" type="url" required value={url} onChange={e=>setUrl(e.target.value)} className="flex-1 rounded border bg-transparent p-2"/><input aria-label="Target URL" type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)} className="flex-1 rounded border bg-transparent p-2"/><button disabled={busy} className="rounded bg-blue-600 px-4 text-white disabled:opacity-50">{busy?'Comparing…':'Compare'}</button></form><label className="mt-3 block text-sm">Pixel colour sensitivity <input type="number" min="0" max="1" step="0.01" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label>{result&&reference&&shot&&<div className="mt-4 space-y-3"><p className="font-semibold">{(result.visual.ratio*100).toFixed(3)}% pixels changed</p><details open><summary className="cursor-pointer font-semibold">DOM changes ({result.dom.length})</summary><div className="max-h-80 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>Element / field</th><th>Before</th><th>After</th></tr></thead><tbody>{result.dom.map((d,i)=><tr key={i} className="border-b dark:border-slate-700"><td className="p-2 break-all">{d.kind} · {d.path} · {d.field}</td><td className="p-2 break-all text-red-500">{d.before}</td><td className="p-2 break-all text-green-500">{d.after}</td></tr>)}</tbody></table></div></details>{result.warnings.map(w=><p key={w} className="text-amber-600">{w}</p>)}<div className="flex gap-2">{(['side','diff','overlay'] as const).map(v=><button key={v} onClick={()=>setView(v)} className={'rounded border px-3 py-1 '+(view===v?'bg-blue-600 text-white':'')}>{v}</button>)}</div>{view==='side'?<div className="grid grid-cols-2 gap-2"><img alt="Reference" src={'data:image/png;base64,'+reference.screenshot}/><img alt="Target" src={'data:image/png;base64,'+shot.screenshot}/></div>:view==='diff'?<img alt="Pixel differences" src={'data:image/png;base64,'+result.visual.diff}/>:<><input aria-label="Overlay opacity" type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/><div className="relative"><img alt="Reference" src={'data:image/png;base64,'+reference.screenshot}/><img alt="Target overlay" className="absolute left-0 top-0" style={{opacity:opacity/100}} src={'data:image/png;base64,'+shot.screenshot}/></div></>}</div>}{shot&&!result&&<div className="mt-4"><p className="text-sm">{shot.manifest.finalUrl} · {shot.nodes.length} DOM elements · HTTP {shot.status}</p><img className="mt-2 w-full rounded border" alt="Captured website" src={'data:image/png;base64,'+shot.screenshot}/></div>}</section>}
-    <section className="rounded-xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h2 className="font-semibold">Application information</h2><UpdatePanel/>{error ? <p role="alert">{error}</p> : info ? <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt>Version</dt><dd>{info.version}</dd><dt>Platform</dt><dd>{info.platform}</dd><dt>Distribution</dt><dd>{info.portable ? 'Portable' : 'Installed / development'}</dd><dt>Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl> : <p>Loading…</p>}</section></main>
+  const [stage,setStage] = useState('')
+  const [info,setInfo] = useState<AppInfo>()
+  const [error,setError] = useState('')
+  const [infoError,setInfoError] = useState('')
+  useEffect(() => { window.desktop.appInfo().then(setInfo).catch(e=>setInfoError(message(e))) }, [])
+  async function run() {
+    setBusy(true); setError(''); setResult(undefined); setShot(undefined); setReference(undefined)
+    try {
+      const options={viewport:{width:1440,height:900},fullPage:true}
+      setStage('Capturing reference…')
+      const a=await window.desktop.capture({url,...options}); setReference(a)
+      setStage('Capturing target…')
+      const b=await window.desktop.capture({url:targetUrl,...options}); setShot(b)
+      setStage('Comparing captures…')
+      setResult(await window.desktop.compare(a.manifest.id,b.manifest.id,tolerance))
+    } catch(e) { setError(message(e)) } finally { setBusy(false); setStage('') }
+  }
+  return <div className="min-h-screen">
+    <nav className="toolbar" aria-label="Workspace">
+      {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>setTab(item.id)}>{item.label}</button>)}
+      <span className="ml-auto text-xs text-zinc-500">{info?.version?'v'+info.version:'Local workspace'}</span>
+    </nav>
+    <main className="mx-auto max-w-[1800px] space-y-4 px-4 py-4">
+      {tab==='quick'&&<>
+        <section className="card p-4">
+          <h1 className="text-base font-semibold text-white">Quick comparison</h1>
+          <p className="field-description mt-1">Capture two live pages using the same browser settings and inspect visual and structural differences.</p>
+          <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
+            <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
+              <label className="field-label">Reference URL<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
+              <label className="field-label">Target URL<input type="url" required value={targetUrl} onChange={e=>setTargetUrl(e.target.value)}/></label>
+              <label className="field-label max-w-40">Pixel colour sensitivity<input type="number" min="0" max="1" step="0.01" required value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label>
+              <div className="flex items-end justify-end gap-3 pb-1"><span className="text-xs text-zinc-400">1440 × 900 · Full page</span><button disabled={busy} type="submit" className="btn btn-primary" aria-busy={busy||undefined}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy?'Comparing…':'Compare websites'}</button></div>
+            </fieldset>
+          </form>
+          {busy&&<p role="status" className="mt-3 text-sm text-indigo-200">{stage}</p>}
+          {error&&<div role="alert" className="alert-error mt-3"><p className="font-semibold">Comparison failed</p><p className="mt-1 text-xs">{error}</p></div>}
+        </section>
+        {result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:!busy&&(reference||shot)&&<section className="card p-4"><h2 className="mb-3 font-semibold">Captured pages</h2><div className="grid grid-cols-2 gap-3">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div></section>}
+      </>}
+      {tab==='profiles'&&<ProfilesPanel/>}
+      {tab==='history'&&<HistoryPanel/>}
+      {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{info.portable?'Portable':'Installed / development'}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
+    </main>
   </div>
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)
