@@ -36,7 +36,9 @@ export function urlEditorRows(groups:UrlGroup[]):UrlGroup[]{
   const draft=urlDraftRows(groups)
   if(!draft.length)return [blankUrlGroup()]
   const last=draft[draft.length-1]
-  if(draft.filter(g=>!isBlankUrlGroup(g)).length>=MAX_URL_GROUPS||hasUrlGroupIssues(urlGroupIssues(last)))return draft
+  // Entry and validation are separate: a typed pair can be edited or fixed
+  // later, without blocking entry of the next pair.
+  if(draft.filter(g=>!isBlankUrlGroup(g)).length>=MAX_URL_GROUPS||!last.reference.trim()||!last.targets.some(t=>t.trim()))return draft
   return [...draft,blankUrlGroup()]
 }
 export function updateUrlEditorRow(groups:UrlGroup[],index:number,group:UrlGroup):UrlGroup[]{

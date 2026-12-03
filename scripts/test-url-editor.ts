@@ -28,7 +28,7 @@ async function main(){
     const page=await browser.newPage()
     const errors:string[]=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error('Renderer exception:',e.stack??e.message)})
-    page.on('console',m=>{if(m.type()==='error')console.error('Renderer console:',m.text())})
+    page.on('console',m=>{if(m.type()==='error')console.error('Renderer console:',m.text());if(/same key|unique.*key|duplicate.*key/i.test(m.text()))errors.push(m.text())})
     page.on('requestfailed',r=>console.error('Renderer request failed:',r.url(),r.failure()?.errorText))
     page.on('response',r=>{if(r.status()>=400)console.error('Renderer HTTP error:',r.status(),r.url())})
     // A literal browser script avoids Node/tsx-generated helper references
@@ -60,9 +60,18 @@ async function main(){
     }
     await verify(1)
     for(let i=1;i<=13;i++){
-      await page.getByLabel('Reference URL '+i,{exact:true}).fill('https://a.test/'+i)
+      const reference=page.getByLabel('Reference URL '+i,{exact:true})
+      const target=page.getByLabel('Target URL '+i+'.1',{exact:true})
+      if(i===1){
+        await reference.pressSequentially('https://a.test/'+i)
+        assert.equal(await reference.inputValue(),'https://a.test/'+i)
+      }else await reference.fill('https://a.test/'+i)
       await verify(i)
-      await page.getByLabel('Target URL '+i+'.1',{exact:true}).fill('https://b.test/'+i)
+      if(i===1){
+        await target.pressSequentially('https://b.test/'+i)
+        assert.equal(await target.inputValue(),'https://b.test/'+i)
+        assert.equal(await target.evaluate(el=>document.activeElement===el),true)
+      }else await target.fill('https://b.test/'+i)
       await verify(i+1)
       assert.equal(await page.getByLabel('Reference URL '+(i+1),{exact:true}).inputValue(),'')
     }
@@ -75,7 +84,37 @@ async function main(){
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('profiles')??'[]'))
     assert.equal(saved[0].groups.length,13)
     assert.equal(saved[0].groups[0].targets.length,2)
-    console.log('13 consecutive pairs, extra target and save verified')
+    await verify(14)
+    console.log('Typed URLs, 13 consecutive pairs, extra target and save verified')
+    // Match the reported workflow: create a fresh collection, type a pair,
+    // switch directly to a saved collection without reloading the window,
+    // then edit it. Repeat the switch to exercise sibling reconciliation.
+    const collectionSelect=page.getByLabel('Saved collection',{exact:true})
+    for(let attempt=0;attempt<3;attempt++){
+      await collectionSelect.selectOption({value:''})
+      await verify(1)
+      const ref=page.getByLabel('Reference URL 1',{exact:true})
+      const target=page.getByLabel('Target URL 1.1',{exact:true})
+      await ref.pressSequentially('www.draft.test')
+      await target.pressSequentially('www.target.test')
+      assert.equal(await target.inputValue(),'www.target.test')
+      await verify(2)
+      await page.getByRole('button',{name:'Save collection',exact:true}).click()
+      await page.getByText('Row 1: Reference: Enter a valid HTTP(S) URL without credentials.',{exact:true}).waitFor()
+      await verify(2)
+      await collectionSelect.selectOption({value:saved[0].name})
+      await verify(14)
+      assert.equal(await page.getByLabel('Reference URL 1',{exact:true}).inputValue(),'https://a.test/1')
+      const nextReference=page.getByLabel('Reference URL 14',{exact:true})
+      const nextTarget=page.getByLabel('Target URL 14.1',{exact:true})
+      await nextReference.pressSequentially('https://a.test/14')
+      await nextTarget.pressSequentially('https://b.test/14')
+      assert.equal(await nextTarget.inputValue(),'https://b.test/14')
+      await verify(15)
+      await page.getByRole('button',{name:'Remove URL pair 14',exact:true}).click()
+      await verify(14)
+    }
+    console.log('Repeated new/saved collection switches and typed entry verified')
     await page.reload()
     await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
     const savedSelect=page.getByLabel('Saved collection',{exact:true})
