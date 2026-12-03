@@ -1,6 +1,6 @@
 import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
-export interface CaptureRequest { url: string; viewport: Viewport; fullPage: boolean }
+export interface CaptureRequest { url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
 export interface CaptureManifest {
   id: string
   requestedUrl: string
@@ -9,6 +9,7 @@ export interface CaptureManifest {
   browserVersion: string
   viewport: Viewport
   fullPage: boolean
+  rules?: CaptureRules
 }
 export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
 export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void> }
@@ -22,7 +23,7 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
   const v = input.viewport
   if (!v || ![v.width, v.height].every(n => Number.isInteger(n) && n >= 200 && n <= 3840)) throw new Error('Viewport dimensions must be integers from 200 to 3840')
   if (typeof input.fullPage !== 'boolean') throw new Error('fullPage must be boolean')
-  return { url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage }
+  return { url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
 }
 
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
@@ -32,3 +33,13 @@ export interface VisualDiff { changedPixels: number; totalPixels: number; ratio:
 export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string }
+
+export interface CaptureRules { maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string }
+export function validateRules(value:unknown):CaptureRules|undefined{
+  if(value===undefined)return undefined
+  if(!value||typeof value!=='object')throw new Error('Invalid capture rules')
+  const rules=value as Partial<CaptureRules>
+  const list=(v:unknown)=>{if(!Array.isArray(v)||v.length>100||v.some(x=>typeof x!=='string'||x.length>500||!x.trim()))throw new Error('Invalid exclusion list');return v as string[]}
+  if(rules.readySelector!==undefined&&(typeof rules.readySelector!=='string'||rules.readySelector.length>500))throw new Error('Invalid readiness selector')
+  return {maskSelectors:list(rules.maskSelectors),ignoreAttributes:list(rules.ignoreAttributes),readySelector:rules.readySelector}
+}
