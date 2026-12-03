@@ -3,6 +3,7 @@ import { discoverPaths } from '../../packages/core/src/discovery'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
 import { CaptureStore } from './capture-store'
+import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compareCaptures } from '../../packages/core/src/visual'
@@ -12,7 +13,11 @@ import type { AppInfo } from '../../packages/core/src/index'
 
 process.env.PLAYWRIGHT_BROWSERS_PATH = app.isPackaged ? join(process.resourcesPath, 'playwright') : resolve('.playwright')
 const portable = !!process.env.PORTABLE_EXECUTABLE_DIR
-if (portable) app.setPath('userData', resolve(process.env.PORTABLE_EXECUTABLE_DIR!, 'website-comparison-runner-data'))
+if (portable) {
+  const path = resolve(process.env.PORTABLE_EXECUTABLE_DIR!, 'website-comparison-runner-data')
+  mkdirSync(path,{recursive:true})
+  app.setPath('userData',path)
+}
 const rendererFile = join(__dirname, 'renderer', 'index.html')
 const trustedUrl = !app.isPackaged && process.env.WCR_DEV_URL === 'http://127.0.0.1:5173'
   ? 'http://127.0.0.1:5173/' : pathToFileURL(rendererFile).href
@@ -57,7 +62,7 @@ function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow
 ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing)throw new Error('Capture already running');return runs.start(p,n)})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
-ipcMain.handle('discover:paths',(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing)throw new Error('Capture already running');return discoverPaths(url,limit)})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
 app.on('before-quit',()=>runs.cancel())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
