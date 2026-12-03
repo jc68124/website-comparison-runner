@@ -34,7 +34,26 @@ jobs:
         run: |
           $version = node -p "require('./package.json').version"
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid stable version' }
-          $files = Get-ChildItem release -File | Where-Object { $_.Name -match '\.(exe|blockmap)$|^latest\.yml$' } | ForEach-Object { $_.FullName }
+          $files = Get-ChildItem release -File | Where-Object { $_.Name -match '^website-comparison-runner-setup-.*-x64\.exe(\.blockmap)?$|^latest\.yml
+          if (-not ($files | Where-Object { $_ -match 'latest\.yml
+          gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
+ } | ForEach-Object { $_.FullName }
+          if (-not ($files | Where-Object { $_ -match 'latest\.yml$' })) { throw 'Missing update metadata' }
+          gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
+ })) { throw 'Missing update metadata' }
+          if (-not ($files | Where-Object { $_ -match '-x64\.exe
+          gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
+ } | ForEach-Object { $_.FullName }
+          if (-not ($files | Where-Object { $_ -match 'latest\.yml$' })) { throw 'Missing update metadata' }
+          gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
+ })) { throw 'Missing Windows installer' }
+          gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
+ } | ForEach-Object { $_.FullName }
           if (-not ($files | Where-Object { $_ -match 'latest\.yml$' })) { throw 'Missing update metadata' }
           gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
