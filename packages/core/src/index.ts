@@ -10,7 +10,7 @@ export interface CaptureManifest {
   fullPage: boolean
 }
 export interface AppInfo { version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { appInfo(): Promise<AppInfo> }
+export interface DesktopApi { appInfo(): Promise<AppInfo>; capture(request: CaptureRequest): Promise<CaptureResult> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')
@@ -23,3 +23,6 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (typeof input.fullPage !== 'boolean') throw new Error('fullPage must be boolean')
   return { url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage }
 }
+
+export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
+export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
