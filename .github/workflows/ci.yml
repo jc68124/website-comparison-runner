@@ -73,6 +73,8 @@ jobs:
         if: needs.classify.outputs.version_only != 'true'
       - run: pnpm exec tsx scripts/test-capture-pool.ts
         if: needs.classify.outputs.version_only != 'true'
+      - run: pnpm exec tsx scripts/test-url-editor.ts
+        if: needs.classify.outputs.version_only != 'true'
       - name: Build compact development installer
         if: needs.classify.outputs.version_only != 'true' && (inputs.build_installer != false || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI'))
         run: pnpm package:win:dev
