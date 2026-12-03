@@ -23,14 +23,14 @@ jobs:
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm package:win
+      - name: Build compact development installer
+        run: pnpm package:win:dev
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: |
-            release/*.exe
-            release/*.blockmap
-            release/latest.yml
+          path: release/website-comparison-runner-setup-*-x64.exe
+          compression-level: 0
+          retention-days: 7
           if-no-files-found: error

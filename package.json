@@ -15,10 +15,13 @@
     "check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test packages/core/test/*.test.ts && node scripts/test-bundle.mjs",
-    "package:win": "pnpm browser:install && pnpm build && electron-builder --win nsis portable --x64 --publish never",
+    "package:win": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never",
     "browser:install": "node scripts/install-browser.mjs",
     "cli": "tsx packages/core/src/cli.ts",
-    "build:cli": "esbuild packages/core/src/cli.ts --bundle --platform=node --target=node24 --format=cjs --external:playwright --external:pngjs --outfile=out/cli.cjs"
+    "build:cli": "esbuild packages/core/src/cli.ts --bundle --platform=node --target=node24 --format=cjs --external:playwright --external:pngjs --outfile=out/cli.cjs",
+    "package:win:dev": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=normal --config.nsis.differentialPackage=false",
+    "browser:smoke": "node scripts/smoke-browser.mjs",
+    "package:win:fast": "pnpm browser:install && pnpm browser:smoke && pnpm build && electron-builder --win nsis --x64 --publish never --config.compression=store --config.nsis.differentialPackage=false"
   },
   "dependencies": {
     "playwright": "^1.56.1",
@@ -61,8 +64,7 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        "nsis"
       ],
       "artifactName": "website-comparison-runner-${version}-${arch}-${ext}"
     },
@@ -71,9 +73,6 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "website-comparison-runner-setup-${version}-${arch}.${ext}"
-    },
-    "portable": {
-      "artifactName": "website-comparison-runner-portable-${version}-${arch}.${ext}"
     },
     "publish": [
       {
@@ -86,11 +85,17 @@
     "extraResources": [
       {
         "from": ".playwright",
-        "to": "playwright"
+        "to": "playwright",
+        "filter": [
+          "chromium_headless_shell-*/**/*",
+          "ffmpeg-*/**/*",
+          "winldd-*/**/*"
+        ]
       }
     ],
     "asarUnpack": [
       "node_modules/playwright*/**/*"
-    ]
+    ],
+    "compression": "normal"
   }
 }

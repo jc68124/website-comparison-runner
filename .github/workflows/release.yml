@@ -34,7 +34,9 @@ jobs:
         run: |
           $version = node -p "require('./package.json').version"
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid stable version' }
-          $files = Get-ChildItem release -File | Where-Object { $_.Name -match '\.(exe|blockmap)$|^latest\.yml$' } | ForEach-Object { $_.FullName }
-          if (-not ($files | Where-Object { $_ -match 'latest\.yml$' })) { throw 'Missing update metadata' }
+          $installer = Get-Item "release/website-comparison-runner-setup-$version-x64.exe" -ErrorAction Stop
+          $metadata = Get-Item "release/latest.yml" -ErrorAction Stop
+          $blockmap = Get-Item "$($installer.FullName).blockmap" -ErrorAction Stop
+          $files = @($installer.FullName, $metadata.FullName, $blockmap.FullName)
           gh release create "v$version" @files --draft --target "$env:GITHUB_SHA" --title "v$version" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw 'Draft release failed' }
