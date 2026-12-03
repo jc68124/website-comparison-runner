@@ -9,7 +9,7 @@ try {
   assert.equal(await page.locator('h1').textContent(), 'Browser smoke test')
   const screenshot = await page.screenshot()
   assert.equal(screenshot.subarray(1, 4).toString(), 'PNG')
-  console.log('Bundled Chromium headless shell smoke test passed')
+  console.log('Chromium headless shell smoke test passed')
 } finally {
   await browser.close()
 }

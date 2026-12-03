@@ -22,6 +22,8 @@ jobs:
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm browser:install
+      - run: pnpm browser:smoke
       - name: Build compact development installer
         run: pnpm package:win:dev
         env:

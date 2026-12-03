@@ -3,6 +3,7 @@ import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
 import { buildReport } from '../../packages/core/src/report'
 import { resultKey } from '../../packages/core/src/profiles'
+import { BrowserManager } from './browser-manager'
 import { UpdateManager } from './updates'
 import { RunManager } from './run-manager'
 import type { Profile } from '../../packages/core/src/profiles'
@@ -15,13 +16,15 @@ import { capturePage } from '../../packages/core/src/capture'
 import { validateCaptureRequest } from '../../packages/core/src/index'
 import type { AppInfo } from '../../packages/core/src/index'
 
-process.env.PLAYWRIGHT_BROWSERS_PATH = app.isPackaged ? join(process.resourcesPath, 'playwright') : resolve('.playwright')
 const portable = !!process.env.PORTABLE_EXECUTABLE_DIR
 if (portable) {
   const path = resolve(process.env.PORTABLE_EXECUTABLE_DIR!, 'website-comparison-runner-data')
   mkdirSync(path,{recursive:true})
   app.setPath('userData',path)
 }
+const browserDirectory=app.isPackaged?join(app.getPath('userData'),'browsers'):resolve('.playwright')
+process.env.PLAYWRIGHT_BROWSERS_PATH=browserDirectory
+const browsers=new BrowserManager(browserDirectory)
 const rendererFile = join(__dirname, 'renderer', 'index.html')
 const trustedUrl = !app.isPackaged && process.env.WCR_DEV_URL === 'http://127.0.0.1:5173'
   ? 'http://127.0.0.1:5173/' : pathToFileURL(rendererFile).href
@@ -48,10 +51,10 @@ ipcMain.handle('app:info', (event): AppInfo => {
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
 const runs = new RunManager(store)
 let capturing = false
-const updates=new UpdateManager(()=>capturing||runs.active)
+const updates=new UpdateManager(()=>capturing||runs.active||browsers.active)
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
-  if (capturing || runs.active) throw new Error('Capture already running')
+  if (capturing || runs.active || browsers.active) throw new Error('Capture already running')
   capturing = true
   try { const result = await capturePage(validateCaptureRequest(request)); await store.save(result); return result } finally { capturing = false }
 })
@@ -64,10 +67,15 @@ ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, toleranc
 ipcMain.handle('capture:list',event=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.list()})
 ipcMain.handle('capture:load',(event,id:unknown)=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.load(id)})
 function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender')}
-ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing)throw new Error('Capture already running');return runs.start(p,n)})
+function browserIdle(){if(capturing||runs.active||browsers.active)throw new Error('Finish the active capture or browser operation first')}
+ipcMain.handle('browsers:inventory',event=>{trusted(event);return browsers.snapshot()})
+ipcMain.handle('browsers:refresh',async event=>{trusted(event);browserIdle();await browsers.refresh();return browsers.snapshot()})
+ipcMain.handle('browsers:install',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.install(id)})
+ipcMain.handle('browsers:remove',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.remove(id)})
+ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing||browsers.active)throw new Error('Capture already running');return runs.start(p,n)})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
-ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{return await discoverPaths(url,limit)}finally{capturing=false}})
 ipcMain.handle('report:export',async(event,approved:unknown)=>{
   trusted(event)
   const state=runs.snapshot()
@@ -85,7 +93,7 @@ ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()}
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})
 ipcMain.handle('updates:download',event=>{trusted(event);return updates.download()})
 ipcMain.handle('updates:install',event=>{trusted(event);updates.install()})
-app.on('before-quit',()=>runs.cancel())
+app.on('before-quit',()=>{runs.cancel();browsers.cancel()})
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
