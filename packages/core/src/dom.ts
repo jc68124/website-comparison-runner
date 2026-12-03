@@ -11,6 +11,8 @@ export function compareDom(a:CaptureResult,b:CaptureResult):DomChange[]{
     if(!m){output.push({kind:'removed',path:n.path,field:'element',before:n.tag});continue}
     const field=(name:string,before:string|undefined,after:string|undefined)=>{if(before!==after)output.push({kind:'changed',path:m.path,field:name,before,after})}
     field('tag',n.tag,m.tag);field('position',n.path,m.path);field('text',n.text,m.text)
+    if(b.manifest.rules?.compareStyles)for(const name of new Set([...Object.keys(n.styles),...Object.keys(m.styles)]))field('css:'+name,n.styles[name],m.styles[name])
+    if(b.manifest.rules?.compareLayout)for(const name of ['x','y','width','height'] as const){const tolerance=b.manifest.rules.layoutTolerance??1;if(Math.abs(n.rect[name]-m.rect[name])>tolerance)field('layout:'+name,n.rect[name].toFixed(2),m.rect[name].toFixed(2))}
     for(const attr of new Set([...Object.keys(n.attributes),...Object.keys(m.attributes)])){
       field('@'+attr,normalise(n.attributes[attr],a.manifest.finalUrl),normalise(m.attributes[attr],b.manifest.finalUrl))
     }
