@@ -17,7 +17,13 @@ export function compareImages(a:Buffer,b:Buffer,tolerance=0.1):VisualDiff {
     const i=(y*width+x)*4
     if(diff.data[i]!==255||diff.data[i+1]!==0||diff.data[i+2]!==0){changedPixels++;diff.data.set([255,0,0,255],i)}
   }
-  return {changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:PNG.sync.write(diff).toString('base64'),dimensionsChanged:first.width!==second.width||first.height!==second.height}
+  // Reuse the exact counted red pixels; grayscale context and yellow antialiasing
+  // are not changes. Transparent pixels keep the original screenshots visible.
+  const mask=new PNG({width,height})
+  for(let i=0;i<diff.data.length;i+=4){
+    if(diff.data[i]===255&&diff.data[i+1]===0&&diff.data[i+2]===0){mask.data[i]=255;mask.data[i+1]=35;mask.data[i+2]=75;mask.data[i+3]=155}
+  }
+  return {mask:PNG.sync.write(mask).toString('base64'),changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:PNG.sync.write(diff).toString('base64'),dimensionsChanged:first.width!==second.width||first.height!==second.height}
 }
 export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number):ComparisonResult{
   const warnings:string[]=[]

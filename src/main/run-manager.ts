@@ -15,7 +15,7 @@ export class RunManager {
     if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4)throw new Error('Concurrency must be 1–4')
     const cases=planProfile(profile),id=randomUUID(),controller=new AbortController()
     this.controller=controller
-    const state:RunState={id,status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
+    const state:RunState={id,tolerance:profile.tolerance,status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
     this.state=state
     const record=(r:CaseResult)=>{state.results.push(r);state.completed++}
     let next=0
@@ -27,7 +27,7 @@ export class RunManager {
         try{a=await capturePage(item.reference,controller.signal);await this.store.save(a)}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,error:String(e)});continue}
         for(const target of item.targets){
           if(controller.signal.aborted)return
-          try{const b=await capturePage(target,controller.signal);await this.store.save(b);const comparison=compareCaptures(a,b,profile.tolerance);record({label:item.label,target:target.url,referenceId:a.manifest.id,targetId:b.manifest.id,comparison:{...comparison,visual:{...comparison.visual,diff:''}}})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,error:String(e)})}
+          try{const b=await capturePage(target,controller.signal);await this.store.save(b);const comparison=compareCaptures(a,b,profile.tolerance);record({label:item.label,target:target.url,referenceId:a.manifest.id,targetId:b.manifest.id,comparison:{...comparison,visual:{...comparison.visual,diff:'',mask:undefined}}})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,error:String(e)})}
         }
       }
     }

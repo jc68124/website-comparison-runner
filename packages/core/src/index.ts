@@ -29,10 +29,10 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
 
-export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; dimensionsChanged:boolean }
+export interface VisualDiff { changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
 export interface ComparisonResult { referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
-export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string }
+export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
 
 export interface CaptureRules { maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string; steps?:JourneyStep[]; compareStyles?:boolean; compareLayout?:boolean; layoutTolerance?:number }
 export function validateRules(value:unknown):CaptureRules|undefined{
