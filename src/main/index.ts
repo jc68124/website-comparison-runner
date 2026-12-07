@@ -3,6 +3,7 @@ import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
 import { buildReport } from '../../packages/core/src/report'
+import {planRerun,verifyReference,type RerunRequest} from '../../packages/core/src/rerun'
 import { resultKey, planProfile } from '../../packages/core/src/profiles'
 import { BrowserManager } from './browser-manager'
 import { distribution } from '../../packages/core/src/presentation'
@@ -90,7 +91,20 @@ ipcMain.handle('history:list',event=>{trusted(event);return history.list()})
 ipcMain.handle('history:load',(event,id:unknown)=>{trusted(event);return history.load(id)})
 ipcMain.handle('history:delete',(event,id:unknown)=>{trusted(event);if(runs.active||capturing)throw new Error('Finish the active run first');return history.remove(id)})
 ipcMain.handle('history:approve',(event,id:unknown,keys:unknown)=>{trusted(event);return history.approve(id,keys)})
-ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved)})
+ipcMain.handle('history:review',(event,id:unknown,keys:unknown)=>{trusted(event);return history.review(id,keys)})
+ipcMain.handle('run:rerun',async(event,input:RerunRequest)=>{
+  trusted(event);browserIdle();capturing=true
+  try{
+    if(!input||typeof input.sourceRunId!=='string')throw new Error('Invalid rerun request')
+    const record=await history.load(input.sourceRunId),settings=planRerun(record,input)
+    const required=settings.plan.cases.flatMap(c=>[...(c.referenceId?[]:[c.reference.browser??'chromium']),...c.targets.map(t=>t.browser??'chromium')])
+    if(!browsersReady(browsers.snapshot(),required))throw new Error('A required browser is unavailable. Check Settings → Browsers.')
+    // Preflight every retained snapshot before starting any network capture.
+    for(const c of settings.plan.cases)if(c.referenceId)verifyReference((await store.load(c.referenceId)).manifest,c.reference)
+    return runs.startRerun(settings)
+  }finally{capturing=false}
+})
+ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved,record.reviewed)})
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if (capturing || comparing>0 || runs.active || browsers.active) throw new Error('Capture already running')
@@ -116,17 +130,17 @@ ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(captur
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
 ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
-async function exportState(state:import('../../packages/core/src/profiles').RunState|null,approved:unknown){
+async function exportState(state:import('../../packages/core/src/profiles').RunState|null,approved:unknown,reviewed:readonly string[]=[]){
   if(!state||state.status==='running'||!Array.isArray(approved)||approved.some(x=>typeof x!=='string'))throw new Error('No completed run or invalid approvals')
   const allowed=new Set(state.results.filter(r=>r.comparison).map(resultKey))
   const selected=new Set<string>(approved.filter(x=>allowed.has(x)))
   if(!mainWindow)return false
   const choice=await dialog.showSaveDialog(mainWindow,{defaultPath:'website-comparison-'+state.id+'.html',filters:[{name:'HTML report',extensions:['html']}]})
   if(choice.canceled||!choice.filePath)return false
-  await writeFile(choice.filePath,buildReport(state,selected),'utf8')
+  await writeFile(choice.filePath,buildReport(state,selected,new Set(reviewed.filter(k=>allowed.has(k)))),'utf8')
   return true
 }
-ipcMain.handle('report:export',async(event,approved:unknown)=>{trusted(event);const state=runs.snapshot();if(!state)throw new Error('No run');if(state.status==='running')throw new Error('Run is still active');if(state.historyError)return exportState(state,approved);const keys=await history.approve(state.id,approved);return exportState(state,keys)})
+ipcMain.handle('report:export',async(event,approved:unknown)=>{trusted(event);const state=runs.snapshot();if(!state)throw new Error('No run');if(state.status==='running')throw new Error('Run is still active');if(state.historyError)return exportState(state,approved);const keys=await history.approve(state.id,approved);return exportState(state,keys,(await history.load(state.id)).reviewed)})
 ipcMain.handle('updates:check',event=>{trusted(event);return updates.check()})
 ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()})
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})

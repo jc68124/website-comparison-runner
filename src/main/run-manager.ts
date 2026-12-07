@@ -3,6 +3,7 @@ import {availableParallelism} from 'node:os'
 import {CaptureBrowserPool} from '../../packages/core/src/capture-pool'
 import {ComparisonPool} from './comparison-pool'
 import {planProfile,isMatrixRun,type Profile,type RunState,type CaseResult} from '../../packages/core/src/profiles'
+import {verifyReference,type RerunCase,type RerunSettings} from '../../packages/core/src/rerun'
 import type {HistoryRecord} from '../../packages/core/src/history'
 import type {HistoryStore} from './history-store'
 import type {CaptureStore} from './capture-store'
@@ -14,9 +15,16 @@ export class RunManager {
   snapshot(){return this.state}
   cancel(){this.controller?.abort()}
   start(profile:Profile,concurrency:number):string{
+    return this.startCases(planProfile(profile),profile.tolerance,concurrency,profile.name,isMatrixRun(profile),{profile:structuredClone(profile)})
+  }
+  startRerun(settings:RerunSettings):string{
+    return this.startCases(settings.plan.cases,settings.tolerance,settings.concurrency,settings.name,settings.matrix,{rerun:structuredClone(settings.plan)})
+  }
+  private startCases(cases:RerunCase[],tolerance:number,concurrency:number,name:string,matrix:boolean,configuration:Pick<HistoryRecord,'profile'|'rerun'>):string{
     if(this.active)throw new Error('A run is already active')
     if(!Number.isInteger(concurrency)||concurrency<1||concurrency>8)throw new Error('Concurrency must be 1–8')
-    const cases=planProfile(profile),id=randomUUID(),controller=new AbortController()
+    if(!cases.length)throw new Error('No comparisons selected')
+    const id=randomUUID(),controller=new AbortController()
     const parallelPages=Math.min(concurrency,cases.length)
     const threads=Math.max(1,Math.min(2,parallelPages,availableParallelism()-1))
     const browserPool=new CaptureBrowserPool(controller.signal)
@@ -24,9 +32,9 @@ export class RunManager {
     const abort=()=>{void comparisonPool.close()}
     controller.signal.addEventListener('abort',abort,{once:true})
     this.controller=controller
-    const state:RunState={id,tolerance:profile.tolerance,browserMatrixEnabled:isMatrixRun(profile),concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
+    const state:RunState={id,tolerance,browserMatrixEnabled:matrix,sourceRunId:configuration.rerun?.sourceRunId,reusedReference:configuration.rerun?.reuseReference,concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
     this.state=state
-    const historical:HistoryRecord={schema:1,kind:'collection',name:profile.name,createdAt:state.startedAt!,applicationVersion:this.version,state,profile:structuredClone(profile),parallelPages:concurrency,approved:[]}
+    const historical:HistoryRecord={schema:1,kind:'collection',name,createdAt:state.startedAt!,applicationVersion:this.version,state,...configuration,parallelPages:concurrency,approved:[],reviewed:[]}
     let lastCheckpoint=0
     let pending=Promise.resolve()
     const checkpoint=()=>{lastCheckpoint=Date.now();pending=this.history.save(historical).catch(error=>{state.historyError='Could not save run history: '+String(error)})}
@@ -38,10 +46,10 @@ export class RunManager {
         const index=next++;if(index>=cases.length)return
         const item=cases[index]
         let a
-        try{a=await browserPool.capture(item.reference);await this.store.save(a)}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)});continue}
+        try{if(item.referenceId){a=await this.store.load(item.referenceId);verifyReference(a.manifest,item.reference)}else{a=await browserPool.capture(item.reference);await this.store.save(a)}}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)});continue}
         for(const target of item.targets){
           if(controller.signal.aborted)return
-          try{const b=await browserPool.capture(target);await this.store.save(b);const comparison=await comparisonPool.compare(a,b,profile.tolerance);if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)})}
+          try{const b=await browserPool.capture(target);await this.store.save(b);const comparison=await comparisonPool.compare(a,b,tolerance);if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,error:String(e)})}
         }
       }
     }
