@@ -52,5 +52,13 @@ export class HistoryStore{
       record.approved=[...new Set<string>(keys.filter(k=>allowed.has(k)))];await this.write(record);return record.approved
     })
   }
+  review(value:unknown,keys:unknown){
+    const id=this.id(value)
+    if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'))throw new Error('Invalid review selections')
+    return this.enqueue(id,async()=>{const record=await this.read(id);if(record.state.status==='running')throw new Error('Review requires a finished run')
+      const allowed=new Set(record.state.results.filter(r=>r.comparison).map(resultKey))
+      record.reviewed=[...new Set<string>(keys.filter(k=>allowed.has(k)))];await this.write(record);return record.reviewed
+    })
+  }
   remove(value:unknown){const id=this.id(value);return this.enqueue(id,async()=>{const record=await this.read(id);if(record.state.status==='running')throw new Error('Cannot delete an active run');await rm(this.path(id))})}
 }
