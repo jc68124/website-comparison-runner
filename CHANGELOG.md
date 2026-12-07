@@ -1,5 +1,11 @@
 # website-comparison-runner
 
+## 0.8.0
+
+### Minor Changes
+
+- 0894783: Add shared collection/history result filtering, sorting, review decisions, next-unreviewed navigation and selective reruns with optional immutable reference reuse and independent history evidence.
+
 ## 0.7.0
 
 ### Minor Changes
