@@ -10,7 +10,7 @@ export function useResultsReview(state:RunState|null|undefined,approved:string[]
   const id=state?.id??''
   const [saved,setSaved]=useState(()=>defaults(id))
   const preferences=saved.runId===id?saved:defaults(id)
-  function update(patch:Partial<Preferences>){setSaved(p=>({...p.runId===id?p:defaults(id),...patch}))}
+  function update(patch:Partial<Preferences>){setSaved(p=>({...(p.runId===id?p:defaults(id)),...patch}))}
   const items=useMemo(()=>reviewItems(state?.results??[],approved,reviewed),[state?.results,approved,reviewed])
   const visible=filterReview(items,preferences.filter,preferences.sort,preferences.query,preferences.browser)
   const selected=new Set(preferences.selected.filter(i=>i>=0&&i<items.length))
@@ -35,7 +35,7 @@ export function ReviewInspectorActions({model,row,actions}:{model:ReviewModel;ro
   const item=model.items.find(i=>i.row===row)||(row.referenceId&&row.targetId?model.items.find(i=>i.row.referenceId===row.referenceId&&i.row.targetId===row.targetId):undefined)
   if(!item)return null
   const next=model.next(item.index)
-  return <div className="flex flex-wrap items-center gap-3"><ReviewChecks item={item} actions={actions}/><button className="btn btn-outline btn-small" disabled={actions.disabled||!next} onClick={()=>next&&actions.onInspect(next.row)}>Next unreviewed</button><button className="btn btn-outline btn-small" disabled={actions.disabled||!actions.canReview} onClick={()=>actions.onRerun([item.index],model.preferences.reuse)}>Rerun comparison</button></div>
+  return <div className="flex flex-wrap items-center gap-3"><ReviewChecks item={item} actions={actions}/><label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={model.preferences.reuse} disabled={actions.disabled||!actions.canReview} onChange={e=>model.update({reuse:e.target.checked})}/> Reuse reference</label><button className="btn btn-outline btn-small" disabled={actions.disabled||!next} onClick={()=>next&&actions.onInspect(next.row)}>Next unreviewed</button><button className="btn btn-outline btn-small" disabled={actions.disabled||!actions.canReview} onClick={()=>actions.onRerun([item.index],model.preferences.reuse)}>Rerun comparison</button></div>
 }
 export function ResultsReview({model,state,actions}:{model:ReviewModel;state:RunState;actions:ReviewActions}){
   const {items,visible,preferences:p,selected,count,update,select}=model
