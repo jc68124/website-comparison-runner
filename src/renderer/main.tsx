@@ -34,6 +34,7 @@ function Screenshot({shot,label}:{shot:CaptureResult;label:string}) {
 function App() {
   const {status:update}=useUpdateStatus()
   const [rerun,setRerun]=useState<{profile:Profile;concurrency:number}>()
+  const [initialResults,setInitialResults]=useState(false)
   const [tab,setTab]=useState<Page>('quick')
   const [url,setUrl] = useState('https://example.com')
   const inventory=useBrowserInventory()
@@ -67,7 +68,7 @@ function App() {
   function swap(){setUrl(targetUrl);setTargetUrl(url);setReferenceBrowser(targetBrowser);setTargetBrowser(referenceBrowser)}
   return <div className="min-h-screen">
     <nav className="toolbar" aria-label="Workspace"><Logo/>
-      {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>{if(item.id!==tab)setRerun(undefined);setTab(item.id)}}>{item.label}</button>)}
+      {tabs.map(item=><button type="button" key={item.id} className="nav-button" disabled={busy} aria-current={tab===item.id?'page':undefined} onClick={()=>{if(item.id!==tab){setRerun(undefined);setInitialResults(false)}setTab(item.id)}}>{item.label}</button>)}
       {(update?.state==='available'||update?.state==='downloading'||update?.state==='downloaded')&&<button type="button" className="btn btn-outline btn-small ml-auto" disabled={busy} onClick={()=>setTab('settings')}>{update.state==='downloaded'?'Update ready to install':update.state==='downloading'?'Downloading update'+(update.percent===undefined?'…':' · '+Math.round(update.percent)+'%'):'Update available'}{update.version?' · Version '+update.version:''}</button>}
       <span className={'text-xs text-zinc-500 '+(update&&['available','downloading','downloaded'].includes(update.state)?'':'ml-auto')}>{info?.version?'Version '+info.version:'Local workspace'}</span>
     </nav>
@@ -89,8 +90,8 @@ function App() {
         </section>
         {showResults&&<ResultsWorkspace title="Quick comparison" busy={busy} onBack={()=>setShowResults(false)}>{busy?<WorkspaceProgress stage={stage||'Preparing comparison…'} detail={stage.startsWith('Capturing reference')?url:stage.startsWith('Capturing target')?targetUrl:undefined}/>:result&&reference&&shot?<ComparisonInspector key={result.referenceId+result.targetId} reference={reference} target={shot} result={result}/>:<div className="result-scroll p-2.5 space-y-2"><p role="alert" className="alert-error">{error||'Comparison could not be completed.'}</p>{(reference||shot)&&<div className="grid grid-cols-2 gap-2">{reference&&<Screenshot shot={reference} label="Reference"/>}{shot&&<Screenshot shot={shot} label="Target"/>}</div>}</div>}</ResultsWorkspace>}
       </>}
-      {tab==='profiles'&&<ProfilesPanel initialRun={rerun}/> }
-      {tab==='history'&&<RunHistoryPanel onCollectionRerun={(profile,concurrency)=>{setRerun({profile,concurrency});setTab('profiles')}}/>}
+      {tab==='profiles'&&<ProfilesPanel initialRun={rerun} initialResults={initialResults}/> }
+      {tab==='history'&&<RunHistoryPanel onCollectionRerun={(profile,concurrency)=>{setInitialResults(false);setRerun({profile,concurrency});setTab('profiles')}} onSelectiveRerun={()=>{setRerun(undefined);setInitialResults(true);setTab('profiles')}}/>}
       {tab==='settings'&&<section className="settings-section"><h1 className="text-base font-semibold text-white">Application settings</h1><p className="field-description mt-1">Application details and software updates.</p><BrowserPanel/><UpdatePanel/>{infoError?<p role="alert" className="alert-error mt-3">{infoError}</p>:info?<dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm"><dt className="text-zinc-400">Version</dt><dd>{info.version}</dd><dt className="text-zinc-400">Platform</dt><dd>{platformLabels[info.platform]??info.platform}</dd><dt className="text-zinc-400">Distribution</dt><dd>{distributionLabels[info.distribution]}</dd><dt className="text-zinc-400">Data directory</dt><dd className="break-all">{info.dataDirectory}</dd></dl>:<p className="mt-3 text-zinc-400">Loading…</p>}</section>}
     </main>
   </div>

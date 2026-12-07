@@ -17,7 +17,7 @@ export function filterReview(items:readonly ReviewItem[],filter:ReviewFilter,sor
   return items.filter(i=>{
     if(browser!=='all'&&browserPairLabel(i.row.referenceBrowser,i.row.targetBrowser)!==browser)return false
     if(q&&![i.row.label,i.row.target,i.row.error??'',...(i.row.comparison?.navigationWarnings?.reference??[]).map(v=>v.message),...(i.row.comparison?.navigationWarnings?.target??[]).map(v=>v.message)].some(s=>s.toLowerCase().includes(q)))return false
-    switch(filter){case 'all':return true;case 'visual':return !!i.row.comparison?.visual.changedPixels;case 'dom':return !!i.row.comparison?.dom.length;case 'warnings':return i.warning;case 'errors':return i.error;default:return i[filter]}
+    switch(filter){case 'all':return true;case 'visual':return !!i.row.comparison?.visual.changedPixels;case 'dom':return !!i.row.comparison?.dom.length;case 'warnings':return i.warning;case 'redirects':return i.redirect;case 'errors':return i.error;default:return i[filter]}
   }).sort((a,b)=>sort==='visual'?(b.row.comparison?.visual.ratio??-1)-(a.row.comparison?.visual.ratio??-1)||a.index-b.index:sort==='dom'?(b.row.comparison?.dom.length??-1)-(a.row.comparison?.dom.length??-1)||a.index-b.index:sort==='page'?a.row.label.localeCompare(b.row.label)||a.index-b.index:a.index-b.index)
 }
 export function nextUnreviewed(items:readonly ReviewItem[],after?:number):ReviewItem|undefined{
