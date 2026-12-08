@@ -105,3 +105,26 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 .url-pair-table input[aria-invalid=true] { border-color:#fb7185; }
 .pair-error { color:#fda4af; font-size:.7rem; line-height:1rem; margin:.15rem 0 0; }
 .url-placeholder > [role=cell]:first-child { color:#71717a; }
+
+/* Compact review workspace: summary information belongs in run progress, not
+   a second set of tiles. Extra selection controls appear only in rerun mode. */
+.review-toolbar,.review-decision-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.review-toolbar-spacer { flex:1; }
+.review-filterbar { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.review-filterbar > input { flex:1; min-width:9rem; width:auto; }
+.review-filterbar > select { width:auto; max-width:12rem; }
+.review-table { table-layout:fixed; }
+.review-table td { vertical-align:middle; }
+.review-browser-col { width:12%; }
+.review-visual-col { width:6.5rem; }
+.review-dom-col { width:3.75rem; }
+.review-status-col { width:7rem; }
+.review-action-col { width:4.75rem; }
+.btn-expected { background:#166534; color:white; }
+.btn-expected:hover:enabled { background:#15803d; }
+.detail-link { font-size:.75rem; cursor:pointer; text-align:left; text-decoration:underline; text-underline-offset:2px; }
+.detail-dialog { padding:0; width:min(680px,calc(100vw - 2rem)); max-height:calc(100vh - 3rem); margin:auto; color:#e4e4e7; background:#18181b; border:1px solid #ffffff26; border-radius:.5rem; overflow:hidden; }
+.detail-dialog::backdrop { background:#0009; }
+.detail-dialog-content { display:flex; flex-direction:column; max-height:calc(100vh - 3.25rem); }
+.detail-dialog-content > header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem; border-bottom:1px solid #ffffff1a; }
+.detail-dialog-body { overflow:auto; padding:.85rem; font-size:.875rem; }

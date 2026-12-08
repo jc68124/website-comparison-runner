@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
+import {initialComparisonView} from '../../packages/core/src/review'
 import {navigationWarnings} from '../../packages/core/src/navigation'
 import {NavigationBanner} from './NavigationWarnings'
 import {domKindLabels} from '../../packages/core/src/presentation'
@@ -62,7 +63,7 @@ function Selector({label,node,path}:{label:string;node?:DomNode;path?:string}){
 }
 const views:{id:View;label:string}[]=[{id:'side',label:'Side by side'},{id:'diff',label:'Visual diff'},{id:'overlay',label:'Overlay'},{id:'dom',label:'DOM changes'}]
 export function ComparisonInspector({reference,target,result}:{reference:CaptureResult;target:CaptureResult;result:ComparisonResult}){
-  const [view,setView]=useState<View>('side'),[zoom,setZoom]=useState<Zoom>('width'),[highlight,setHighlight]=useState(true),[opacity,setOpacity]=useState(50)
+  const [view,setView]=useState<View>(()=>initialComparisonView(result)),[zoom,setZoom]=useState<Zoom>('width'),[highlight,setHighlight]=useState(true),[opacity,setOpacity]=useState(50)
   const [jump,setJump]=useState<Jump>()
   const [showAttributes,setShowAttributes]=useState(false)
   const [query,setQuery]=useState(''),[kind,setKind]=useState<'all'|DomChange['kind']>('all'),[selected,setSelected]=useState<DomChange>(),[limit,setLimit]=useState(100)
@@ -81,7 +82,7 @@ export function ComparisonInspector({reference,target,result}:{reference:Capture
   function jumpToFirst(){if(!result.visual.firstChange)return;setZoom('width');setHighlight(true);setJump({...result.visual.firstChange})}
   return <section className="inspector-workspace">
     <header className="inspector-toolbar space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"><h2 className="font-semibold text-sm text-white">Comparison results</h2><span className="text-zinc-400">{width} × {height} px</span><span className={navigationWarning||changedPixels||result.dom.length?'text-amber-200':'text-emerald-300'}>{navigationWarning?'Review navigation warnings':changedPixels||result.dom.length?'Differences found':'No differences'}</span><span>{(ratio*100).toFixed(3)}% visual · {changedPixels.toLocaleString()} pixels</span><span>{result.dom.length} DOM changes</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"><h2 className="font-semibold text-sm text-white">Comparison results</h2><span className="text-zinc-400">{width} × {height} px</span><span className={navigationWarning||changedPixels||result.dom.length?'text-amber-200':'text-emerald-300'}>{navigationWarning?'Review navigation warnings':changedPixels||result.dom.length?'Differences found':'No differences'}</span><span className={changedPixels?'text-amber-200':'text-emerald-300'}>{(ratio*100).toFixed(3)}% visual · {changedPixels.toLocaleString()} pixels</span><span className={result.dom.length?'text-amber-200':'text-emerald-300'}>{result.dom.length} DOM changes</span></div>
       {(reference.manifest.authentication||target.manifest.authentication)&&<div className="flex flex-wrap gap-3 text-xs text-indigo-200">{reference.manifest.authentication&&<span title={reference.manifest.authentication.id}>Reference authenticated · revision {reference.manifest.authentication.revision}</span>}{target.manifest.authentication&&<span title={target.manifest.authentication.id}>Target authenticated · revision {target.manifest.authentication.revision}</span>}</div>}
       <NavigationBanner warnings={navigation}/>
       {!!result.warnings.length&&<p className="truncate text-xs text-amber-200" title={result.warnings.join(' · ')}>{result.warnings.join(' · ')}</p>}
