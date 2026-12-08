@@ -1,15 +1,17 @@
 export * from './browsers'
 import {validateBrowser,type BrowserId,type BrowserInventory} from './browsers'
+import {authId,type AuthConfig,type AuthProfile,type AuthUse,type AuthLoginRequest} from './auth'
 import type {NavigationIssue,NavigationWarnings} from './navigation'
 import type {RerunRequest} from './rerun'
 import type {HistoryRecord,HistorySummary,QuickSettings,QuickOutcome} from './history'
 import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
-export interface CaptureRequest { browser?:BrowserId; url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
+export interface CaptureRequest { authProfileId?:string;  browser?:BrowserId; url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
 export interface CaptureManifest {
   id: string
   requestedUrl: string
   finalUrl: string
+  authentication?:AuthUse
   httpStatus?: number
   navigationIssues?: NavigationIssue[]
   capturedAt: string
@@ -20,7 +22,7 @@ export interface CaptureManifest {
   rules?: CaptureRules
 }
 export interface AppInfo { distribution:'installed'|'development'|'portable'; version: string; platform: string; portable: boolean; dataDirectory: string }
-export interface DesktopApi { rerunSelected(input:RerunRequest):Promise<string>; reviewHistory(id:string,keys:string[]):Promise<string[]>;  quickRun(settings:QuickSettings):Promise<QuickOutcome>; quickStage():Promise<string>; listHistory():Promise<HistorySummary[]>; loadHistory(id:string):Promise<HistoryRecord>; deleteHistory(id:string):Promise<void>; approveHistory(id:string,keys:string[]):Promise<string[]>; exportHistory(id:string):Promise<boolean>;  appInfo(): Promise<AppInfo>; browserInventory(): Promise<BrowserInventory>; refreshBrowsers(): Promise<BrowserInventory>; installBrowser(id:BrowserId): Promise<void>; removeBrowser(id:BrowserId): Promise<void>;  capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number,browser?:BrowserId):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
+export interface DesktopApi { listAuthProfiles():Promise<AuthProfile[]>; saveAuthProfile(id:string|undefined,config:AuthConfig):Promise<AuthProfile>; importAuthSession(id:string,json:string):Promise<AuthProfile>; deleteAuthProfile(id:string):Promise<void>; beginAuthLogin(input:AuthLoginRequest):Promise<void>; finishAuthLogin():Promise<AuthProfile>; cancelAuthLogin():Promise<void>; testAuthProfile(input:AuthLoginRequest):Promise<AuthProfile>;  rerunSelected(input:RerunRequest):Promise<string>; reviewHistory(id:string,keys:string[]):Promise<string[]>;  quickRun(settings:QuickSettings):Promise<QuickOutcome>; quickStage():Promise<string>; listHistory():Promise<HistorySummary[]>; loadHistory(id:string):Promise<HistoryRecord>; deleteHistory(id:string):Promise<void>; approveHistory(id:string,keys:string[]):Promise<string[]>; exportHistory(id:string):Promise<boolean>;  appInfo(): Promise<AppInfo>; browserInventory(): Promise<BrowserInventory>; refreshBrowsers(): Promise<BrowserInventory>; installBrowser(id:BrowserId): Promise<void>; removeBrowser(id:BrowserId): Promise<void>;  capture(request: CaptureRequest): Promise<CaptureResult>; compare(referenceId: string, targetId: string, tolerance: number): Promise<ComparisonResult>; listCaptures(): Promise<CaptureManifest[]>; loadCapture(id:string):Promise<CaptureResult>; startRun(profile:Profile, concurrency:number):Promise<string>; runState():Promise<RunState|null>; cancelRun():Promise<void>; discover(url:string,limit:number,browser?:BrowserId):Promise<string[]>; exportReport(approved:string[]):Promise<boolean>; checkUpdates():Promise<UpdateStatus>; openReleases():Promise<void>; downloadUpdate():Promise<void>; installUpdate():Promise<void>; updateStatus():Promise<UpdateStatus> }
 
 export function validateCaptureRequest(value: unknown): CaptureRequest {
   if (!value || typeof value !== 'object') throw new Error('Capture request is required')
@@ -31,7 +33,7 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
   const v = input.viewport
   if (!v || ![v.width, v.height].every(n => Number.isInteger(n) && n >= 200 && n <= 3840)) throw new Error('Viewport dimensions must be integers from 200 to 3840')
   if (typeof input.fullPage !== 'boolean') throw new Error('fullPage must be boolean')
-  return { ...(input.browser===undefined?{}:{browser:validateBrowser(input.browser)}), url: url.href, viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
+  return { ...(input.browser===undefined?{}:{browser:validateBrowser(input.browser)}), url: url.href, ...(input.authProfileId===undefined?{}:{authProfileId:authId(input.authProfileId)}), viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
 }
 
 export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }

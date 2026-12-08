@@ -1,3 +1,4 @@
+import {assignedAuth,validateAssignments,type AuthAssignments,type AuthUse} from './auth'
 import { DEFAULT_COLOUR_TOLERANCE, validateCaptureRequest, type CaptureRequest, type CaptureRules, type ComparisonResult } from './index'
 import {normalizeUrlGroups} from './url-groups'
 import {validateBrowser,browserLabels,type BrowserId} from './browsers'
@@ -16,26 +17,27 @@ export function validateBrowserPairs(value:unknown):BrowserPair[]{
   return pairs
 }
 export interface UrlGroup { reference:string; targets:string[] }
-export interface Profile { browserMatrixEnabled?:boolean; browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
+export interface Profile { authentication?:AuthAssignments;  browserMatrixEnabled?:boolean; browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
 export interface ComparisonCase { label:string; reference:CaptureRequest; targets:CaptureRequest[] }
-export interface CaseResult { referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
+export interface CaseResult { referenceAuthentication?:AuthUse; targetAuthentication?:AuthUse;  referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
 export const defaultProfile:Profile={name:'New profile',reference:'https://example.com',targets:['https://example.org'],paths:['/'],viewport:{width:1440,height:900},fullPage:true,tolerance:DEFAULT_COLOUR_TOLERANCE}
 function planUrls(p:Profile):ComparisonCase[]{
   if(!p||typeof p.name!=='string'||!p.name.trim())throw new Error('Name is required')
   if(!Number.isFinite(p.tolerance)||p.tolerance<0||p.tolerance>1)throw new Error('Invalid tolerance')
+  const authentication=validateAssignments(p.authentication)
   if(p.mode==='urls'){
     const groups=normalizeUrlGroups(p.groups)
-    const request=(url:string)=>validateCaptureRequest({url,viewport:p.viewport,fullPage:p.fullPage,rules:p.rules})
+    const request=(url:string,side:'reference'|'target')=>validateCaptureRequest({url,authProfileId:assignedAuth(authentication,side,url),viewport:p.viewport,fullPage:p.fullPage,rules:p.rules})
     return groups.map((group,i)=>{
-      const reference=request(group.reference),targets=group.targets.map(request)
+      const reference=request(group.reference,'reference'),targets=group.targets.map(url=>request(url,'target'))
       if(new Set(targets.map(t=>t.url)).size!==targets.length)throw new Error('Duplicate target in URL group '+(i+1))
       return {label:reference.url,reference,targets}
     })
   }
   if(p.mode!==undefined&&p.mode!=='paths')throw new Error('Invalid collection mode')
   if(!Array.isArray(p.paths)||!Array.isArray(p.targets)||p.paths.length<1||p.paths.length>200||p.targets.length<1||p.targets.length>10)throw new Error('Specify 1–200 paths and 1–10 targets')
-  const build=(base:string,path:string)=>{const u=new URL(base);const full=new URL(path,u);if(full.origin!==u.origin)throw new Error('Page paths must stay on their own website');return validateCaptureRequest({url:full.href,viewport:p.viewport,fullPage:p.fullPage,rules:p.rules})}
-  return p.paths.map(path=>({label:path,reference:build(p.reference,path),targets:p.targets.map(t=>build(t,path))}))
+  const build=(base:string,path:string,side:'reference'|'target')=>{const u=new URL(base);const full=new URL(path,u);if(full.origin!==u.origin)throw new Error('Page paths must stay on their own website');return validateCaptureRequest({url:full.href,authProfileId:assignedAuth(authentication,side,full.href),viewport:p.viewport,fullPage:p.fullPage,rules:p.rules})}
+  return p.paths.map(path=>({label:path,reference:build(p.reference,path,'reference'),targets:p.targets.map(t=>build(t,path,'target'))}))
 }
 
 export function planProfile(p:Profile):ComparisonCase[]{

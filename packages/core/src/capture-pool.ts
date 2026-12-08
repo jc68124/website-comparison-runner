@@ -1,3 +1,4 @@
+import type {AuthResolver} from './auth'
 import type {Browser} from 'playwright'
 import {captureInBrowser} from './capture'
 import {launchBrowser} from './browser-runtime'
@@ -5,7 +6,7 @@ import type {BrowserId,CaptureRequest} from './index'
 export class CaptureBrowserPool{
   private readonly browsers=new Map<BrowserId,Promise<Browser>>()
   private closed=false
-  constructor(private readonly signal:AbortSignal,private readonly launch:typeof launchBrowser=launchBrowser){
+  constructor(private readonly signal:AbortSignal,private readonly launch:typeof launchBrowser=launchBrowser,private readonly auth?:AuthResolver){
     signal.addEventListener('abort',this.abort,{once:true})
   }
   private abort=()=>{void this.close()}
@@ -24,7 +25,7 @@ export class CaptureBrowserPool{
     if(this.closed)throw new Error('Browser pool closed')
     return browser
   }
-  async capture(request:CaptureRequest){return captureInBrowser(request,await this.get(request.browser??'chromium'),this.signal)}
+  async capture(request:CaptureRequest){return captureInBrowser(request,await this.get(request.browser??'chromium'),this.signal,this.auth)}
   private closing?:Promise<void>
   close(){
     if(this.closing)return this.closing
