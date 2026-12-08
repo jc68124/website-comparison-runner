@@ -29,5 +29,5 @@ export function planRerun(record:HistoryRecord,input:RerunRequest):RerunSettings
 }
 export function verifyReference(manifest:CaptureManifest,request:CaptureRequest){
   const expected=validateCaptureRequest(request)
-  if(manifest.requestedUrl!==expected.url||(manifest.browser??'chromium')!==(expected.browser??'chromium')||manifest.viewport.width!==expected.viewport.width||manifest.viewport.height!==expected.viewport.height||manifest.fullPage!==expected.fullPage||JSON.stringify(manifest.rules)!==JSON.stringify(expected.rules))throw new Error('Saved reference no longer matches the original capture settings: '+expected.url)
+  if(manifest.authentication?.id!==expected.authProfileId||manifest.requestedUrl!==expected.url||(manifest.browser??'chromium')!==(expected.browser??'chromium')||manifest.viewport.width!==expected.viewport.width||manifest.viewport.height!==expected.viewport.height||manifest.fullPage!==expected.fullPage||JSON.stringify(manifest.rules)!==JSON.stringify(expected.rules))throw new Error('Saved reference no longer matches the original capture settings: '+expected.url)
 }

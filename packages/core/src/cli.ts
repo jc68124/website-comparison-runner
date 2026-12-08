@@ -15,6 +15,7 @@ async function main(){
   process.env.PLAYWRIGHT_BROWSERS_PATH??=resolve('.playwright')
   const profile=JSON.parse(await readFile(args.values.profile,'utf8')) as Profile
   const cases=planProfile(profile)
+  if(cases.some(c=>c.reference.authProfileId||c.targets.some(t=>t.authProfileId)))throw new Error('Authentication profiles require the desktop application. CLI session loading is not supported.')
   const id=randomUUID(),out=join(resolve(args.values.out!),id)
   await mkdir(out,{recursive:true})
   const state:RunState={id,browserMatrixEnabled:isMatrixRun(profile),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}

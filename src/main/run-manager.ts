@@ -1,3 +1,5 @@
+import {launchBrowser} from '../../packages/core/src/browser-runtime'
+import type {AuthResolver} from '../../packages/core/src/auth'
 import {randomUUID} from 'node:crypto'
 import {availableParallelism} from 'node:os'
 import {CaptureBrowserPool} from '../../packages/core/src/capture-pool'
@@ -14,20 +16,20 @@ export class RunManager {
   get active(){return !!this.controller}
   snapshot(){return this.state}
   cancel(){this.controller?.abort()}
-  start(profile:Profile,concurrency:number):string{
-    return this.startCases(planProfile(profile),profile.tolerance,concurrency,profile.name,isMatrixRun(profile),{profile:structuredClone(profile)})
+  start(profile:Profile,concurrency:number,auth?:AuthResolver):string{
+    return this.startCases(planProfile(profile),profile.tolerance,concurrency,profile.name,isMatrixRun(profile),{profile:structuredClone(profile)},auth)
   }
-  startRerun(settings:RerunSettings):string{
-    return this.startCases(settings.plan.cases,settings.tolerance,settings.concurrency,settings.name,settings.matrix,{rerun:structuredClone(settings.plan)})
+  startRerun(settings:RerunSettings,auth?:AuthResolver):string{
+    return this.startCases(settings.plan.cases,settings.tolerance,settings.concurrency,settings.name,settings.matrix,{rerun:structuredClone(settings.plan)},auth)
   }
-  private startCases(cases:RerunCase[],tolerance:number,concurrency:number,name:string,matrix:boolean,configuration:Pick<HistoryRecord,'profile'|'rerun'>):string{
+  private startCases(cases:RerunCase[],tolerance:number,concurrency:number,name:string,matrix:boolean,configuration:Pick<HistoryRecord,'profile'|'rerun'>,auth?:AuthResolver):string{
     if(this.active)throw new Error('A run is already active')
     if(!Number.isInteger(concurrency)||concurrency<1||concurrency>8)throw new Error('Concurrency must be 1–8')
     if(!cases.length)throw new Error('No comparisons selected')
     const id=randomUUID(),controller=new AbortController()
     const parallelPages=Math.min(concurrency,cases.length)
     const threads=Math.max(1,Math.min(2,parallelPages,availableParallelism()-1))
-    const browserPool=new CaptureBrowserPool(controller.signal)
+    const browserPool=new CaptureBrowserPool(controller.signal,launchBrowser,auth)
     const comparisonPool=new ComparisonPool(threads)
     const abort=()=>{void comparisonPool.close()}
     controller.signal.addEventListener('abort',abort,{once:true})
@@ -49,7 +51,7 @@ export class RunManager {
         try{if(item.referenceId){a=await this.store.load(item.referenceId);verifyReference(a.manifest,item.reference)}else{a=await browserPool.capture(item.reference);await this.store.save(a)}}catch(e){if(controller.signal.aborted)return;for(const target of item.targets)record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',error:String(e)});continue}
         for(const target of item.targets){
           if(controller.signal.aborted)return
-          try{const b=await browserPool.capture(target);await this.store.save(b);const comparison=await comparisonPool.compare(a,b,tolerance);if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,comparison})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,error:String(e)})}
+          try{const b=await browserPool.capture(target);await this.store.save(b);const comparison=await comparisonPool.compare(a,b,tolerance);if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,targetId:b.manifest.id,referenceAuthentication:a.manifest.authentication,targetAuthentication:b.manifest.authentication,comparison})}catch(e){if(controller.signal.aborted)return;record({label:item.label,target:target.url,referenceBrowser:item.reference.browser??'chromium',targetBrowser:target.browser??'chromium',referenceId:a.manifest.id,referenceAuthentication:a.manifest.authentication,error:String(e)})}
         }
       }
     }

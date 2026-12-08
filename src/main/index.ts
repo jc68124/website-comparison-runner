@@ -1,3 +1,5 @@
+import {AuthManager} from './auth-manager'
+import {validateAssignments,type AuthLoginRequest,type AuthConfig} from '../../packages/core/src/auth'
 import {randomUUID} from 'node:crypto'
 import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
@@ -55,11 +57,12 @@ ipcMain.handle('app:info', (event): AppInfo => {
 })
 const store = new CaptureStore(join(app.getPath('userData'),'snapshots'))
 const history=new HistoryStore(join(app.getPath('userData'),'history'))
+const authentication=new AuthManager(join(app.getPath('userData'),'authentication'))
 const runs = new RunManager(store,history,app.getVersion())
 let capturing = false
 let comparing = 0
 const comparisons=new ComparisonPool(1)
-const updates=new UpdateManager(()=>capturing||comparing>0||runs.active||browsers.active)
+const updates=new UpdateManager(()=>capturing||comparing>0||runs.active||browsers.active||authentication.active)
 let quickStage=''
 ipcMain.handle('quick:stage',event=>{trusted(event);return quickStage})
 ipcMain.handle('quick:run',async(event,input:QuickSettings)=>{
@@ -75,11 +78,12 @@ ipcMain.handle('quick:run',async(event,input:QuickSettings)=>{
   const record:HistoryRecord={schema:1,kind:'quick',name:referenceRequest.url,createdAt:startedAt,applicationVersion:app.getVersion(),quick,approved:[],state:{id,startedAt,tolerance,status:'running',total:1,completed:0,results:[]}}
   let reference:CaptureResult|undefined,target:CaptureResult|undefined
   capturing=true
-  const row=()=>({label:referenceRequest.url,target:targetRequest.url,referenceBrowser,targetBrowser,referenceId:reference?.manifest.id,targetId:target?.manifest.id})
+  const row=()=>({label:referenceRequest.url,target:targetRequest.url,referenceBrowser,targetBrowser,referenceId:reference?.manifest.id,targetId:target?.manifest.id,referenceAuthentication:reference?.manifest.authentication,targetAuthentication:target?.manifest.authentication})
   try{
     await history.save(record)
-    quickStage='Capturing reference…';reference=await capturePage(quick.reference);await store.save(reference)
-    quickStage='Capturing target…';target=await capturePage(quick.target);await store.save(target)
+    quickStage='Verifying authentication…';const auth=await authentication.prepare([quick.reference,quick.target])
+    quickStage='Capturing reference…';reference=await capturePage(quick.reference,undefined,auth);await store.save(reference)
+    quickStage='Capturing target…';target=await capturePage(quick.target,undefined,auth);await store.save(target)
     quickStage='Comparing captures…'
     const result=await comparisons.compare(reference,target,tolerance,true)
     record.state.results=[summaryResult({...row(),comparison:result})];record.state.completed=1;record.state.status='completed'
@@ -101,35 +105,54 @@ ipcMain.handle('run:rerun',async(event,input:RerunRequest)=>{
     if(!browsersReady(browsers.snapshot(),required))throw new Error('A required browser is unavailable. Check Settings → Browsers.')
     // Preflight every retained snapshot before starting any network capture.
     for(const c of settings.plan.cases)if(c.referenceId)verifyReference((await store.load(c.referenceId)).manifest,c.reference)
-    return runs.startRerun(settings)
+    const auth=await authentication.prepare(settings.plan.cases.flatMap(c=>[...(c.referenceId?[]:[c.reference]),...c.targets]))
+    return runs.startRerun(settings,auth)
   }finally{capturing=false}
 })
 ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved,record.reviewed)})
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
-  if (capturing || comparing>0 || runs.active || browsers.active) throw new Error('Capture already running')
+  if (capturing || comparing>0 || runs.active || browsers.active || authentication.active) throw new Error('Capture already running')
   capturing = true
-  try { const validated=validateCaptureRequest(request);const browser=validated.browser??preferredBrowser(browsers.snapshot());if(!browsersReady(browsers.snapshot(),[browser]))throw new Error('Selected browser is not ready. Check Settings → Browsers.');const result = await capturePage({...validated,browser}); await store.save(result); return result } finally { capturing = false }
+  try { const validated=validateCaptureRequest(request);const browser=validated.browser??preferredBrowser(browsers.snapshot());if(!browsersReady(browsers.snapshot(),[browser]))throw new Error('Selected browser is not ready. Check Settings → Browsers.');const selected={...validated,browser};const auth=await authentication.prepare([selected]);const result = await capturePage(selected,undefined,auth); await store.save(result); return result } finally { capturing = false }
 })
 ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, tolerance: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if(typeof a !== 'string' || typeof b !== 'string' || typeof tolerance !== 'number') throw new Error('Invalid comparison request')
-  if(runs.active||capturing||comparing>0||browsers.active)throw new Error('Finish the active comparison first')
+  if(runs.active||capturing||comparing>0||browsers.active||authentication.active)throw new Error('Finish the active comparison first')
   comparing++
   try{const [reference,target]=await Promise.all([store.load(a),store.load(b)]);return await comparisons.compare(reference,target,tolerance,true)}finally{comparing--}
 })
 ipcMain.handle('capture:list',event=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.list()})
 ipcMain.handle('capture:load',(event,id:unknown)=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.load(id)})
 function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender')}
-function browserIdle(){if(capturing||comparing>0||runs.active||browsers.active)throw new Error('Finish the active capture or browser operation first')}
+function browserIdle(){if(capturing||comparing>0||runs.active||browsers.active||authentication.active)throw new Error('Finish the active capture or browser operation first')}
 ipcMain.handle('browsers:inventory',event=>{trusted(event);return browsers.snapshot()})
 ipcMain.handle('browsers:refresh',async event=>{trusted(event);browserIdle();await browsers.refresh();return browsers.snapshot()})
 ipcMain.handle('browsers:install',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.install(id)})
 ipcMain.handle('browsers:remove',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.remove(id)})
-ipcMain.handle('run:start',(event,p:Profile,n:number)=>{trusted(event);if(capturing||comparing>0||browsers.active)throw new Error('Capture already running');const inventory=browsers.snapshot();const selected=p.browserPairs===undefined?preferredBrowser(inventory):undefined;const profile=p.browserPairs===undefined&&selected?{...p,browserPairs:[{reference:selected,target:selected}]}:p;const cases=planProfile(profile);if(!browsersReady(inventory,cases.flatMap(c=>[c.reference.browser??'chromium',...c.targets.map(t=>t.browser??'chromium')])))throw new Error('A selected browser is not ready. Check Settings → Browsers.');return runs.start(profile,n)})
+ipcMain.handle('run:start',async(event,p:Profile,n:number)=>{
+  trusted(event);browserIdle();capturing=true
+  try{const inventory=browsers.snapshot(),selected=p.browserPairs===undefined?preferredBrowser(inventory):undefined
+    const profile={...p,authentication:validateAssignments(p.authentication),...(p.browserPairs===undefined&&selected?{browserPairs:[{reference:selected,target:selected}]}:{})}
+    const cases=planProfile(profile),requests=cases.flatMap(c=>[c.reference,...c.targets])
+    if(!browsersReady(inventory,requests.map(r=>r.browser??'chromium')))throw new Error('A selected browser is not ready. Check Settings → Browsers.')
+    const auth=await authentication.prepare(requests)
+    return runs.start(profile,n,auth)
+  }finally{capturing=false}
+})
+ipcMain.handle('auth:list',event=>{trusted(event);return authentication.store.list()})
+async function authOperation<T>(action:()=>Promise<T>){browserIdle();capturing=true;try{return await action()}finally{capturing=false}}
+ipcMain.handle('auth:save',(event,id:string|undefined,config:AuthConfig)=>{trusted(event);return authOperation(()=>authentication.store.save(id,config))})
+ipcMain.handle('auth:import',(event,id:string,json:string)=>{trusted(event);return authOperation(()=>authentication.store.replace(id,json))})
+ipcMain.handle('auth:delete',(event,id:string)=>{trusted(event);return authOperation(()=>authentication.store.remove(id))})
+ipcMain.handle('auth:test',(event,input:AuthLoginRequest)=>{trusted(event);return authOperation(()=>authentication.test(input))})
+ipcMain.handle('auth:begin',(event,input:AuthLoginRequest)=>{trusted(event);return authOperation(()=>authentication.begin(input))})
+ipcMain.handle('auth:finish',async event=>{trusted(event);if(capturing)throw new Error('Authentication operation in progress');capturing=true;try{return await authentication.finish()}finally{capturing=false}})
+ipcMain.handle('auth:cancel',async event=>{trusted(event);if(capturing)throw new Error('Authentication operation in progress');await authentication.cancel()})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
-ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active||authentication.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
 async function exportState(state:import('../../packages/core/src/profiles').RunState|null,approved:unknown,reviewed:readonly string[]=[]){
   if(!state||state.status==='running'||!Array.isArray(approved)||approved.some(x=>typeof x!=='string'))throw new Error('No completed run or invalid approvals')
   const allowed=new Set(state.results.filter(r=>r.comparison).map(resultKey))
@@ -146,7 +169,7 @@ ipcMain.handle('updates:state',event=>{trusted(event);return updates.snapshot()}
 ipcMain.handle('updates:releases',event=>{trusted(event);return updates.openReleases()})
 ipcMain.handle('updates:download',event=>{trusted(event);return updates.download()})
 ipcMain.handle('updates:install',event=>{trusted(event);return updates.install()})
-app.on('before-quit',()=>{updates.beforeQuit();runs.cancel();browsers.cancel();void comparisons.close()})
+app.on('before-quit',()=>{updates.beforeQuit();runs.cancel();browsers.cancel();void authentication.cancel();void comparisons.close()})
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.focus() })
