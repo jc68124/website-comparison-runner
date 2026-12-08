@@ -32,6 +32,9 @@ export async function testReviewUI(browser:Browser,url:string){
     browserInventory:async()=>({directory:'test',entries:[{id:'chromium',state:'ready'}]}),
     listAuthProfiles:async()=>[],
     runState:async()=>structuredClone(record.state),
+    cancelRun:async()=>{record.state.status='cancelled';record.state.finishedAt=Date.now();record.state.cleanupPending=true},
+    startCancellationFixture:()=>{record.state={...record.state,id:'cancel-fixture',status:'running',startedAt:Date.now()-5000,finishedAt:undefined,cleanupPending:false}},
+    finishCancellationFixture:()=>{record.state.cleanupPending=false},
     loadHistory:async()=>structuredClone(record),
     listHistory:async()=>[{id:record.state.id,kind:record.kind,name:record.name,createdAt:record.createdAt,finishedAt:200,status:'completed',total:4,completed:4,changed:2,errors:0,navigationWarnings:1,approved:record.approved.length,reviewed:record.reviewed.length,browserLabels:['chromium'],searchText:'review fixture',bytes:1}],
     loadCapture:async id=>structuredClone(shots[id]),
@@ -97,6 +100,22 @@ export async function testReviewUI(browser:Browser,url:string){
   await rows.nth(0).getByRole('button',{name:'Inspect',exact:true}).click()
   await workspace.getByRole('button',{name:'DOM changes (1)',exact:true}).waitFor()
   assert.equal(await workspace.getByRole('button',{name:'DOM changes (1)',exact:true}).getAttribute('aria-pressed'),'true')
+  await workspace.getByRole('button',{name:/Back to history/}).click()
+  await page.evaluate(()=> (window.desktop as unknown as {startCancellationFixture:()=>void}).startCancellationFixture())
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
+  await page.getByRole('button',{name:'View collection results',exact:true}).click()
+  const progress=workspace.getByRole('region',{name:'Collection progress',exact:true})
+  await progress.getByRole('button',{name:'Cancel run',exact:true}).click()
+  await progress.getByText('Cancelled',{exact:true}).waitFor()
+  await progress.getByText('Closing browsers and workers…',{exact:true}).waitFor()
+  const elapsed=progress.getByText(/^Elapsed: /)
+  const frozen=await elapsed.innerText()
+  await new Promise(resolve=>setTimeout(resolve,1200))
+  assert.equal(await elapsed.innerText(),frozen)
+  assert.equal(await progress.getByRole('button',{name:'Cancel run',exact:true}).count(),0)
+  await page.evaluate(()=> (window.desktop as unknown as {finishCancellationFixture:()=>void}).finishCancellationFixture())
+  await progress.getByText('Closing browsers and workers…',{exact:true}).waitFor({state:'detached'})
+  assert.equal(await elapsed.innerText(),frozen)
   assert.deepEqual(errors,[])
   console.log('Review UI regression: stable warning dialog, independent colours, DOM-first view, automatic decisions, history persistence')
  }finally{await page.close()}
