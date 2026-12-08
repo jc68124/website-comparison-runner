@@ -14,8 +14,8 @@ export class AuthStore{
  async save(id:string|undefined,input:unknown){const config=validateAuthConfig(input);const old=id?await this.read(id):undefined
   // Changing the allowed origins invalidates credentials rather than widening them.
   const keep=old&&JSON.stringify([...old.profile.origins].sort())===JSON.stringify([...config.origins].sort())
-  const profile:AuthProfile={...config,id:old?.profile.id??randomUUID(),revision:(old?.profile.revision??0)+1,updatedAt:Date.now(),hasSession:!!(keep&&old.encrypted),cookieCount:keep?old.profile.cookieCount:0}
-  return this.write({profile,encrypted:keep?old.encrypted:undefined})
+  const profile:AuthProfile={...config,id:old?.profile.id??randomUUID(),revision:(old?.profile.revision??0)+1,updatedAt:Date.now(),hasSession:!!(keep&&old.encrypted),cookieCount:keep?(old?.profile.cookieCount??0):0}
+  return this.write({profile,encrypted:keep?old?.encrypted:undefined})
  }
  async replace(id:string,input:unknown,filterOutside=false){const entry=await this.read(id);if(!this.codec.available())throw new Error('OS-backed encryption is unavailable; session data was not saved.')
   const state=parseSession(input,entry.profile,filterOutside)

@@ -112,21 +112,21 @@ ipcMain.handle('run:rerun',async(event,input:RerunRequest)=>{
 ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved,record.reviewed)})
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
-  if (capturing || comparing>0 || runs.active || browsers.active) throw new Error('Capture already running')
+  if (capturing || comparing>0 || runs.active || browsers.active || authentication.active) throw new Error('Capture already running')
   capturing = true
   try { const validated=validateCaptureRequest(request);const browser=validated.browser??preferredBrowser(browsers.snapshot());if(!browsersReady(browsers.snapshot(),[browser]))throw new Error('Selected browser is not ready. Check Settings → Browsers.');const selected={...validated,browser};const auth=await authentication.prepare([selected]);const result = await capturePage(selected,undefined,auth); await store.save(result); return result } finally { capturing = false }
 })
 ipcMain.handle('capture:compare', async (event, a: unknown, b: unknown, tolerance: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')
   if(typeof a !== 'string' || typeof b !== 'string' || typeof tolerance !== 'number') throw new Error('Invalid comparison request')
-  if(runs.active||capturing||comparing>0||browsers.active)throw new Error('Finish the active comparison first')
+  if(runs.active||capturing||comparing>0||browsers.active||authentication.active)throw new Error('Finish the active comparison first')
   comparing++
   try{const [reference,target]=await Promise.all([store.load(a),store.load(b)]);return await comparisons.compare(reference,target,tolerance,true)}finally{comparing--}
 })
 ipcMain.handle('capture:list',event=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.list()})
 ipcMain.handle('capture:load',(event,id:unknown)=>{if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender');return store.load(id)})
 function trusted(event:Electron.IpcMainInvokeEvent){if(event.sender!==mainWindow?.webContents||event.senderFrame?.url!==trustedUrl)throw new Error('Untrusted IPC sender')}
-function browserIdle(){if(capturing||comparing>0||runs.active||browsers.active)throw new Error('Finish the active capture or browser operation first')}
+function browserIdle(){if(capturing||comparing>0||runs.active||browsers.active||authentication.active)throw new Error('Finish the active capture or browser operation first')}
 ipcMain.handle('browsers:inventory',event=>{trusted(event);return browsers.snapshot()})
 ipcMain.handle('browsers:refresh',async event=>{trusted(event);browserIdle();await browsers.refresh();return browsers.snapshot()})
 ipcMain.handle('browsers:install',(event,id:unknown)=>{trusted(event);browserIdle();return browsers.install(id)})
@@ -152,7 +152,7 @@ ipcMain.handle('auth:finish',async event=>{trusted(event);if(capturing)throw new
 ipcMain.handle('auth:cancel',async event=>{trusted(event);if(capturing)throw new Error('Authentication operation in progress');await authentication.cancel()})
 ipcMain.handle('run:state',event=>{trusted(event);return runs.snapshot()})
 ipcMain.handle('run:cancel',event=>{trusted(event);runs.cancel()})
-ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
+ipcMain.handle('discover:paths',async(event,url:string,limit:number,requested?:unknown)=>{trusted(event);if(runs.active||capturing||browsers.active||authentication.active)throw new Error('Capture already running');capturing=true;try{const browser=requested===undefined?preferredBrowser(browsers.snapshot()):validateCaptureRequest({url,viewport:{width:1280,height:800},fullPage:false,browser:requested}).browser;if(!browser||!browsersReady(browsers.snapshot(),[browser]))throw new Error('Select an available browser for discovery');return await discoverPaths(url,limit,browser)}finally{capturing=false}})
 async function exportState(state:import('../../packages/core/src/profiles').RunState|null,approved:unknown,reviewed:readonly string[]=[]){
   if(!state||state.status==='running'||!Array.isArray(approved)||approved.some(x=>typeof x!=='string'))throw new Error('No completed run or invalid approvals')
   const allowed=new Set(state.results.filter(r=>r.comparison).map(resultKey))

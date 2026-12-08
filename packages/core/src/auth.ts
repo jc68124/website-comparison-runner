@@ -61,7 +61,8 @@ export function parseSession(input:unknown,config:AuthConfig,filterOutside=false
   const expires=c.expires??c.expirationDate??-1
   if(typeof expires!=='number'||!Number.isFinite(expires)||expires< -1)throw new Error('Invalid cookie expiration')
   if(expires!==-1&&expires<=Date.now()/1000)continue
-  const sameSite=typeof c.sameSite==='string'?({strict:'Strict',lax:'Lax',none:'None',no_restriction:'None',unspecified:'Lax'} as const)[c.sameSite.toLowerCase() as 'strict']:c.sameSite===undefined?'Lax':undefined
+  const sameSites:Record<string,'Strict'|'Lax'|'None'>={strict:'Strict',lax:'Lax',none:'None',no_restriction:'None',unspecified:'Lax'}
+  const sameSite=typeof c.sameSite==='string'?sameSites[c.sameSite.toLowerCase()]:c.sameSite===undefined?'Lax':undefined
   if(!sameSite)throw new Error('Invalid cookie SameSite value')
   if(c.partitionKey!==undefined&&typeof c.partitionKey!=='string')throw new Error('Unsupported partitioned cookie format')
   cookies.push({name:c.name,value:c.value,domain,path:c.path,expires,httpOnly:c.httpOnly,secure:c.secure,sameSite,...(typeof c.partitionKey==='string'?{partitionKey:c.partitionKey}:{})})
