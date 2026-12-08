@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {mkdir,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {authId,validateAuthConfig,parseSession,type AuthProfile,type AuthSession,type AuthConfig,type SessionState} from '../../packages/core/src/auth'
+import {authId,validateAuthConfig,parseSession,type AuthProfile,type AuthSession,type SessionState} from '../../packages/core/src/auth'
 export interface SecretCodec {available():boolean;encrypt(value:string):Buffer;decrypt(value:Buffer):string}
 interface Entry {profile:AuthProfile;encrypted?:string}
 export class AuthStore{
