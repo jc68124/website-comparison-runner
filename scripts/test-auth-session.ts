@@ -4,7 +4,7 @@ import {once} from 'node:events'
 import {resolve} from 'node:path'
 import {capturePage} from '../packages/core/src/capture'
 import {CaptureBrowserPool} from '../packages/core/src/capture-pool'
-import {launchBrowser} from '../packages/core/src/browser-runtime'
+import {launchBrowser,launchCaptureServer} from '../packages/core/src/browser-runtime'
 import {verifyAuthSession} from '../packages/core/src/auth-runtime'
 import {parseSession,type AuthSession} from '../packages/core/src/auth'
 process.env.PLAYWRIGHT_BROWSERS_PATH=resolve('.playwright')
@@ -23,7 +23,7 @@ async function main(){
  const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222']
  const sessions=ids.map((id,index):AuthSession=>({use:{id,revision:1},config,state:parseSession([{name:'fixture',value:index?'standard':'admin',domain:'127.0.0.1',path:'/',secure:false,httpOnly:true,sameSite:'Lax',expires:-1}],config)}))
  const resolver=(id:string)=>{const session=sessions.find(s=>s.use.id===id);if(!session)throw new Error('Unknown profile');return session}
- const pool=new CaptureBrowserPool(new AbortController().signal,launchBrowser,resolver)
+ const pool=new CaptureBrowserPool(new AbortController().signal,launchCaptureServer,resolver)
  const request={url:origin+'/protected',viewport:{width:320,height:240},fullPage:false}
  try{
   assert.equal(await verifyAuthSession(sessions[0],'chromium'),true)

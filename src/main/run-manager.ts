@@ -1,4 +1,4 @@
-import {launchBrowser} from '../../packages/core/src/browser-runtime'
+import {launchCaptureServer} from '../../packages/core/src/browser-runtime'
 import type {AuthResolver} from '../../packages/core/src/auth'
 import {randomUUID} from 'node:crypto'
 import {availableParallelism} from 'node:os'
@@ -35,7 +35,7 @@ export class RunManager {
     const id=randomUUID(),controller=new AbortController()
     const parallelPages=Math.min(concurrency,cases.length)
     const threads=Math.max(1,Math.min(2,parallelPages,availableParallelism()-1))
-    const browserPool=new CaptureBrowserPool(controller.signal,launchBrowser,auth)
+    const browserPool=new CaptureBrowserPool(controller.signal,launchCaptureServer,auth)
     const comparisonPool=new ComparisonPool(threads)
     this.controller=controller
     const state:RunState={id,tolerance,browserMatrixEnabled:matrix,sourceRunId:configuration.rerun?.sourceRunId,reusedReference:configuration.rerun?.reuseReference,concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
