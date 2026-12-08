@@ -1,5 +1,12 @@
 # website-comparison-runner
 
+## 0.10.0
+
+### Minor Changes
+
+- de4206c: Add a compact collection list with explicit creation, editing and direct runs; import, copy and export JSON configurations; convert compatible paired URLs to shared paths without changing comparison requests; persist collection parallelism; stabilise full-width workspace layout.
+- 762344e: Choose with-auth and without-auth comparisons per collection page, with bulk actions, independent capture variants and variant-aware review and reruns. Retain advanced per-side session overrides for exceptional cases.
+
 ## 0.9.1
 
 ### Patch Changes
