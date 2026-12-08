@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {reviewItems,filterReview,nextUnreviewed} from '../src/review'
+import {reviewItems,filterReview,nextUnreviewed,applyReviewDecision,resultStatus,initialComparisonView} from '../src/review'
 import {planRerun,verifyReference} from '../src/rerun'
 import {defaultProfile,planProfile,type CaseResult,type Profile} from '../src/profiles'
 import type {HistoryRecord} from '../src/history'
@@ -59,5 +59,31 @@ test('retained references must match original URL, browser, viewport and rules',
 test('review decisions and rerun provenance appear in HTML evidence',()=>{
  const r=fixture(),key=r.state.results[1].referenceId+':'+r.state.results[1].targetId
  const html=buildReport({...r.state,sourceRunId:'original',reusedReference:true},new Set(),new Set([key]))
- assert.ok(html.includes('Rerun of original'));assert.ok(html.includes('Original reference snapshots reused'));assert.ok(html.includes('Reviewed'));assert.ok(html.includes('HTTP 503'))
+ assert.ok(html.includes('Rerun of original'));assert.ok(html.includes('Original reference snapshots reused'));assert.ok(html.includes('Unexpected'));assert.ok(html.includes('HTTP 503'))
+})
+
+test('single review decision replaces the previous outcome and advances the queue',()=>{
+ const r=fixture(),rows=r.state.results,key=rows[0].referenceId+':'+rows[0].targetId
+ let decisions=applyReviewDecision({approved:[],reviewed:[]},key,'expected')
+ let items=reviewItems(rows,decisions.approved,decisions.reviewed)
+ assert.equal(resultStatus(items[0]),'expected')
+ assert.equal(nextUnreviewed(items,0)?.index,1)
+ decisions=applyReviewDecision(decisions,key,'unexpected')
+ items=reviewItems(rows,decisions.approved,decisions.reviewed)
+ assert.equal(resultStatus(items[0]),'unexpected')
+ assert.deepEqual(decisions.approved,[])
+ assert.equal(filterReview(items,'unexpected','original','','all').length,1)
+ decisions=applyReviewDecision(decisions,key,'clear')
+ assert.equal(resultStatus(reviewItems(rows,decisions.approved,decisions.reviewed)[0]),'needs-review')
+ const warningKey=rows[1].referenceId+':'+rows[1].targetId
+ const expectedWarning=applyReviewDecision(decisions,warningKey,'expected')
+ const warned=reviewItems(rows,expectedWarning.approved,expectedWarning.reviewed)[1]
+ assert.equal(resultStatus(warned),'expected');assert.equal(warned.warning,true);assert.equal(warned.unreviewed,false)
+})
+test('DOM-only comparisons open the DOM list while pixel changes retain visual inspection',()=>{
+ const c=comparison('dom')
+ c.dom=[{kind:'changed',path:'main',field:'text',before:'Before',after:'After'}]
+ assert.equal(initialComparisonView(c),'dom')
+ assert.equal(initialComparisonView({...c,visual:{...c.visual,changedPixels:1}}),'side')
+ assert.equal(initialComparisonView({...c,dom:[]}),'side')
 })

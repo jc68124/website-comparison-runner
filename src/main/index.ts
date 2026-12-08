@@ -95,6 +95,7 @@ ipcMain.handle('history:list',event=>{trusted(event);return history.list()})
 ipcMain.handle('history:load',(event,id:unknown)=>{trusted(event);return history.load(id)})
 ipcMain.handle('history:delete',(event,id:unknown)=>{trusted(event);if(runs.active||capturing)throw new Error('Finish the active run first');return history.remove(id)})
 ipcMain.handle('history:approve',(event,id:unknown,keys:unknown)=>{trusted(event);return history.approve(id,keys)})
+ipcMain.handle('history:decide',(event,id:unknown,key:unknown,decision:unknown)=>{trusted(event);return history.decide(id,key,decision)})
 ipcMain.handle('history:review',(event,id:unknown,keys:unknown)=>{trusted(event);return history.review(id,keys)})
 ipcMain.handle('run:rerun',async(event,input:RerunRequest)=>{
   trusted(event);browserIdle();capturing=true

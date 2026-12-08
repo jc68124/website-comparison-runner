@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 import {build} from 'vite'
+import {testReviewUI} from './test-review-ui'
 process.env.PLAYWRIGHT_BROWSERS_PATH=resolve('.playwright')
 async function main(){
   await build()
@@ -151,6 +152,7 @@ async function main(){
     assert.equal(revised[0].groups[0].targets.length,1)
     assert.deepEqual(errors,[])
     console.log('URL editor UI regression passed')
+    await testReviewUI(browser,'http://127.0.0.1:'+address.port+'/')
   }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})
