@@ -1,4 +1,4 @@
-import {assignedAuth,validateAssignments,type AuthAssignments,type AuthUse} from './auth'
+import {assignedAuth,validateAssignments,pageAuthMode,type AuthAssignments,type AuthUse,type AuthVariant} from './auth'
 import { DEFAULT_COLOUR_TOLERANCE, validateCaptureRequest, type CaptureRequest, type CaptureRules, type ComparisonResult } from './index'
 import {normalizeUrlGroups} from './url-groups'
 import {validateBrowser,browserLabels,type BrowserId} from './browsers'
@@ -18,8 +18,8 @@ export function validateBrowserPairs(value:unknown):BrowserPair[]{
 }
 export interface UrlGroup { reference:string; targets:string[] }
 export interface Profile { parallelPages?:number;  authentication?:AuthAssignments;  browserMatrixEnabled?:boolean; browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
-export interface ComparisonCase { label:string; reference:CaptureRequest; targets:CaptureRequest[] }
-export interface CaseResult { referenceAuthentication?:AuthUse; targetAuthentication?:AuthUse;  referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
+export interface ComparisonCase { authMode?:AuthVariant;  label:string; reference:CaptureRequest; targets:CaptureRequest[] }
+export interface CaseResult { authMode?:AuthVariant;  referenceAuthentication?:AuthUse; targetAuthentication?:AuthUse;  referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
 export const defaultProfile:Profile={name:'New profile',reference:'https://example.com',targets:['https://example.org'],paths:['/'],viewport:{width:1440,height:900},fullPage:true,tolerance:DEFAULT_COLOUR_TOLERANCE}
 function planUrls(p:Profile):ComparisonCase[]{
   if(!p||typeof p.name!=='string'||!p.name.trim())throw new Error('Name is required')
@@ -41,13 +41,24 @@ function planUrls(p:Profile):ComparisonCase[]{
 }
 
 export function planProfile(p:Profile):ComparisonCase[]{
-  const cases=planUrls(p),pairs=validateBrowserPairs(p.browserPairs)
+  const authentication=validateAssignments(p.authentication)
+  const cases=planUrls(p).flatMap(c=>{
+    const mode=pageAuthMode(authentication,c.reference.url)
+    if(!mode)return [c] // Existing configurations retain their exact assignments.
+    const variants:ComparisonCase[]=[]
+    if(mode==='authenticated'||mode==='both'){
+      if(c.targets.some(t=>!c.reference.authProfileId&&!t.authProfileId))throw new Error('With auth requires at least one assigned authentication profile for every comparison of '+c.reference.url)
+      variants.push({...c,authMode:'authenticated'})
+    }
+    if(mode==='anonymous'||mode==='both')variants.push({...c,authMode:'anonymous',reference:{...c.reference,authProfileId:undefined},targets:c.targets.map(t=>({...t,authProfileId:undefined}))})
+    return variants
+  }),pairs=validateBrowserPairs(p.browserPairs)
   const total=cases.reduce((n,c)=>n+c.targets.length,0)*pairs.length
   if(total>10000)throw new Error('Run exceeds 10,000 comparisons; split the collection')
   // One reference capture for each page/reference browser, shared across all selected targets.
   if(p.browserPairs===undefined)return cases
   return cases.flatMap(c=>[...new Set(pairs.map(pair=>pair.reference))].map(reference=>({
-    label:c.label,reference:{...c.reference,browser:reference},
+    label:c.label,authMode:c.authMode,reference:{...c.reference,browser:reference},
     targets:pairs.filter(pair=>pair.reference===reference).flatMap(pair=>c.targets.map(t=>({...t,browser:pair.target})))
   })))
 }
