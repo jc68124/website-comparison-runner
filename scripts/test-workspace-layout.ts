@@ -11,7 +11,7 @@ export async function testWorkspaceLayout(browser:Browser,url:string){
     browserInventory:async()=>({directory:'test',entries:[{id:'chromium',state:'ready'}]}),
     listAuthProfiles:async()=>auth,runState:async()=>null
    }})
-  `)
+  `})
   await page.goto(url)
   const main=page.locator('main.workspace-main')
   const nav=page.getByRole('navigation',{name:'Workspace'})
