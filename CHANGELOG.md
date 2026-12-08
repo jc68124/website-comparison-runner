@@ -1,5 +1,11 @@
 # website-comparison-runner
 
+## 0.10.1
+
+### Patch Changes
+
+- a8ead49: Place authentication choices alongside paired URL and shared path inputs, remove duplicate authentication labels from results, and stop collection progress immediately on cancellation while safely cleaning up active browsers and workers.
+
 ## 0.10.0
 
 ### Minor Changes
