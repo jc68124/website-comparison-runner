@@ -9,7 +9,7 @@ export function AuthSelect({label,profiles,value,onChange,url,inherit=false}:{la
  const selected=profiles.find(p=>p.id===value)
  let mismatch=false
  if(selected&&url){try{mismatch=!selected.origins.includes(new URL(url).origin)}catch{/* incomplete URL */}}
- return <label className="field-label">{label}<select value={value===undefined?(inherit?'inherit':'none'):value===null?'none':value} onChange={e=>onChange(e.target.value==='inherit'?undefined:e.target.value==='none'?(inherit?null:undefined):e.target.value)}>
+ return <label className="field-label">{label}<select aria-label={label} value={value===undefined?(inherit?'inherit':'none'):value===null?'none':value} onChange={e=>onChange(e.target.value==='inherit'?undefined:e.target.value==='none'?(inherit?null:undefined):e.target.value)}>
  {inherit&&<option value="inherit">Use collection default</option>}<option value="none">No authentication</option>
  {typeof value==='string'&&!selected&&<option value={value}>Missing profile — select another</option>}
  {profiles.map(p=><option key={p.id} value={p.id}>{p.name}{!p.hasSession?' · No session':p.verified===false?' · Verification failed':''}</option>)}
