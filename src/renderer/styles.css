@@ -128,3 +128,21 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 .detail-dialog-content { display:flex; flex-direction:column; max-height:calc(100vh - 3.25rem); }
 .detail-dialog-content > header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem; border-bottom:1px solid #ffffff1a; }
 .detail-dialog-body { overflow:auto; padding:.85rem; font-size:.875rem; }
+
+/* A stable viewport prevents the main area narrowing when a tall editor or
+   authentication session panel appears. No content-dependent max width. */
+html { scrollbar-gutter:stable; }
+#root,.workspace-main { width:100%; min-width:0; }
+.workspace-main { max-width:none; margin:0; }
+.authentication-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr); gap:.75rem; min-width:0; }
+.authentication-grid > * { min-width:0; }
+.authentication-grid fieldset { min-inline-size:0; }
+@media(max-width:700px){.authentication-grid {grid-template-columns:minmax(0,1fr)}}
+.collection-list-scroll { overflow-x:auto; }
+.collection-list-table { table-layout:fixed; min-width:700px; }
+.collection-list-table th:first-child { width:36%; }
+.collection-list-table th:nth-child(2) { width:15%; }
+.collection-list-table th:nth-child(3) { width:12%; }
+.collection-list-table th:nth-child(4) { width:13%; }
+.collection-list-table td { vertical-align:middle; }
+.collection-json { resize:vertical; min-height:12rem; font-size:.8rem!important; }
