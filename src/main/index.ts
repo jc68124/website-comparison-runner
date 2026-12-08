@@ -1,9 +1,10 @@
 import {AuthManager} from './auth-manager'
 import {validateAssignments,type AuthLoginRequest,type AuthConfig} from '../../packages/core/src/auth'
 import {randomUUID} from 'node:crypto'
-import { app, BrowserWindow, ipcMain, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, clipboard } from 'electron'
 import { discoverPaths } from '../../packages/core/src/discovery'
 import { writeFile } from 'node:fs/promises'
+import {serializeCollections} from '../../packages/core/src/collection-config'
 import { buildReport } from '../../packages/core/src/report'
 import {planRerun,verifyReference,type RerunRequest} from '../../packages/core/src/rerun'
 import { resultKey, planProfile } from '../../packages/core/src/profiles'
@@ -110,6 +111,15 @@ ipcMain.handle('run:rerun',async(event,input:RerunRequest)=>{
     return runs.startRerun(settings,auth)
   }finally{capturing=false}
 })
+ipcMain.handle('collections:export',async(event,profiles:Profile[],single:boolean)=>{
+  trusted(event);if(!mainWindow)throw new Error('Application window unavailable')
+  const json=serializeCollections(profiles,single)
+  const name=single?profiles[0].name.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,80)||'collection':'website-collections'
+  const choice=await dialog.showSaveDialog(mainWindow,{defaultPath:name+'.json',filters:[{name:'Collection JSON',extensions:['json']}]})
+  if(choice.canceled||!choice.filePath)return false
+  await writeFile(choice.filePath,json,'utf8');return true
+})
+ipcMain.handle('collections:copy',(event,profiles:Profile[],single:boolean)=>{trusted(event);clipboard.writeText(serializeCollections(profiles,single))})
 ipcMain.handle('history:export',async(event,id:unknown)=>{trusted(event);const record=await history.load(id);return exportState(record.state,record.approved,record.reviewed)})
 ipcMain.handle('capture:page', async (event, request: unknown) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== trustedUrl) throw new Error('Untrusted IPC sender')

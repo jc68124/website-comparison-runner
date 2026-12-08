@@ -17,7 +17,7 @@ export function validateBrowserPairs(value:unknown):BrowserPair[]{
   return pairs
 }
 export interface UrlGroup { reference:string; targets:string[] }
-export interface Profile { authentication?:AuthAssignments;  browserMatrixEnabled?:boolean; browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
+export interface Profile { parallelPages?:number;  authentication?:AuthAssignments;  browserMatrixEnabled?:boolean; browserPairs?:BrowserPair[]; mode?:'paths'|'urls'; groups?:UrlGroup[]; name:string; reference:string; targets:string[]; paths:string[]; viewport:CaptureRequest['viewport']; fullPage:boolean; tolerance:number; rules?:CaptureRules }
 export interface ComparisonCase { label:string; reference:CaptureRequest; targets:CaptureRequest[] }
 export interface CaseResult { referenceAuthentication?:AuthUse; targetAuthentication?:AuthUse;  referenceBrowser?:BrowserId; targetBrowser?:BrowserId; label:string; target:string; referenceId?:string; targetId?:string; comparison?:ComparisonResult; error?:string }
 export const defaultProfile:Profile={name:'New profile',reference:'https://example.com',targets:['https://example.org'],paths:['/'],viewport:{width:1440,height:900},fullPage:true,tolerance:DEFAULT_COLOUR_TOLERANCE}
