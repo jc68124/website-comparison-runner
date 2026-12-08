@@ -14,8 +14,14 @@ export class RunManager {
   private state:RunState|null=null
   constructor(private readonly store:CaptureStore,private readonly history:HistoryStore,private readonly version:string){}
   get active(){return !!this.controller}
-  snapshot(){return this.state}
-  cancel(){this.controller?.abort()}
+  snapshot(){return this.state?{...this.state,cleanupPending:!!this.controller&&this.state.status!=='running'}:null}
+  cancel(){
+    if(!this.controller||!this.state||this.state.status!=='running')return
+    // Stop publishing results and freeze the elapsed time before waiting for
+    // browser/worker teardown. Keep the active lock until cleanup settles.
+    this.state.status='cancelled';this.state.finishedAt=Date.now();this.state.historyError=undefined
+    this.controller.abort()
+  }
   start(profile:Profile,concurrency:number,auth?:AuthResolver):string{
     return this.startCases(planProfile(profile),profile.tolerance,concurrency,profile.name,isMatrixRun(profile),{profile:structuredClone(profile)},auth)
   }
@@ -31,8 +37,6 @@ export class RunManager {
     const threads=Math.max(1,Math.min(2,parallelPages,availableParallelism()-1))
     const browserPool=new CaptureBrowserPool(controller.signal,launchBrowser,auth)
     const comparisonPool=new ComparisonPool(threads)
-    const abort=()=>{void comparisonPool.close()}
-    controller.signal.addEventListener('abort',abort,{once:true})
     this.controller=controller
     const state:RunState={id,tolerance,browserMatrixEnabled:matrix,sourceRunId:configuration.rerun?.sourceRunId,reusedReference:configuration.rerun?.reuseReference,concurrency:parallelPages,comparisonThreads:threads,startedAt:Date.now(),status:'running',total:cases.reduce((n,c)=>n+c.targets.length,0),completed:0,results:[]}
     this.state=state
@@ -40,8 +44,10 @@ export class RunManager {
     let lastCheckpoint=0
     let pending=Promise.resolve()
     const checkpoint=()=>{lastCheckpoint=Date.now();pending=this.history.save(historical).catch(error=>{state.historyError='Could not save run history: '+String(error)})}
+    const abort=()=>{if(state.status==='cancelled')checkpoint();void comparisonPool.close()}
+    controller.signal.addEventListener('abort',abort,{once:true})
     checkpoint()
-    const record=(r:CaseResult)=>{state.results.push(r);state.completed++;if(Date.now()-lastCheckpoint>=2000)checkpoint()}
+    const record=(r:CaseResult)=>{if(controller.signal.aborted)return;state.results.push(r);state.completed++;if(Date.now()-lastCheckpoint>=2000)checkpoint()}
     let next=0
     const worker=async()=>{
       while(!controller.signal.aborted){
@@ -60,13 +66,20 @@ export class RunManager {
       try{await Promise.all(Array.from({length:parallelPages},worker))}
       catch(error){failure=error;controller.abort()}
       finally{
-        controller.signal.removeEventListener('abort',abort)
-        await Promise.all([browserPool.close(),comparisonPool.close()])
-        await pending
-        const finished:RunState={...state,finishedAt:Date.now(),status:failure?'failed':controller.signal.aborted?'cancelled':'completed',error:failure?String(failure):undefined,historyError:undefined}
-        try{await this.history.save({...historical,state:finished})}catch(error){finished.historyError='Could not save run history: '+String(error)}
-        Object.assign(state,finished)
-        if(this.controller===controller)this.controller=undefined
+        try{
+          await Promise.allSettled([browserPool.close(),comparisonPool.close()])
+          await pending
+          // Cancellation already queued its final immutable history record.
+          // Do not overwrite decisions made against that record later.
+          if(state.status!=='cancelled'){
+            const finished:RunState={...state,finishedAt:Date.now(),status:failure?'failed':controller.signal.aborted?'cancelled':'completed',error:failure?String(failure):undefined,historyError:undefined}
+            Object.assign(state,finished)
+            try{await this.history.save({...historical,state:finished})}catch(error){state.historyError='Could not save run history: '+String(error)}
+          }
+        }finally{
+          controller.signal.removeEventListener('abort',abort)
+          if(this.controller===controller)this.controller=undefined
+        }
       }
     })()
     return id

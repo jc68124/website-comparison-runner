@@ -76,7 +76,7 @@ body:has(.results-workspace[open]) { overflow: hidden; }
 
 /* Compact collection rows: the document is the only vertical scroll surface. */
 .url-pair-table { width:100%; font-size:.8125rem; }
-.url-pair-grid-row { display:grid; grid-template-columns:2.5rem minmax(0,1fr) minmax(0,1fr) 8.25rem; align-items:start; border-bottom:1px solid #ffffff12; }
+.url-pair-grid-row { display:grid; grid-template-columns:2.5rem minmax(0,1fr) minmax(0,1fr) 5rem 6rem 8.25rem; align-items:start; border-bottom:1px solid #ffffff12; }
 .url-pair-grid-row > [role=cell] { min-width:0; padding:.2rem .3rem; overflow-wrap:anywhere; }
 .url-pair-grid-row > [role=cell]:first-child { padding-top:.6rem; }
 .url-pair-grid-row:hover { background:#ffffff05; }
@@ -147,6 +147,10 @@ html { scrollbar-gutter:stable; }
 .collection-list-table td { vertical-align:middle; }
 .collection-json { resize:vertical; min-height:12rem; font-size:.8rem!important; }
 
-.page-auth-table { table-layout:fixed; font-size:.8125rem; }
-.page-auth-table td { vertical-align:middle; }
-.page-auth-table th:not(:first-child), .page-auth-table td:not(:first-child) { text-align:center; }
+
+.url-editor-scroll { overflow-x:auto; }
+.url-pair-table { min-width:680px; }
+.shared-path-table { min-width:420px; }
+.shared-path-table .url-pair-grid-row { grid-template-columns:2.5rem minmax(0,1fr) 5rem 6rem 4.5rem; }
+.url-pair-grid-row > .page-auth-cell { display:flex; justify-content:center; align-items:center; min-height:2rem; }
+.shared-path-table input:not([type=checkbox]) { font-size:.8125rem; padding:.3rem .45rem; line-height:1.125rem; border-radius:.35rem; }

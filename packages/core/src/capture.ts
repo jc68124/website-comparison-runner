@@ -17,7 +17,9 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
   const session=resolveAuth(auth,request.authProfileId,request.url)
   let context:BrowserContext|undefined
   const documents:DocumentResponse[]=[]
-  const abort=()=>{void context?.close().catch(()=>undefined)}
+  let closing:Promise<void>|undefined
+  const closeContext=()=>context?(closing??=context.close().catch(()=>undefined)):Promise.resolve()
+  const abort=()=>{void closeContext()}
   signal?.addEventListener('abort',abort,{once:true})
   try {
     signal?.throwIfAborted()
@@ -63,5 +65,5 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     const notes=describeNavigation(request.url,documents.at(-1)?.url??request.url,documents,!!request.rules?.steps?.length)
     if(notes.length)throw new Error((error instanceof Error?error.message:String(error))+' · '+notes.map(issue=>issue.message).join('; '))
     throw error
-  } finally { signal?.removeEventListener('abort',abort); await context?.close().catch(()=>undefined) }
+  } finally { signal?.removeEventListener('abort',abort); await closeContext() }
 }
