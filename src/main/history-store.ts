@@ -2,6 +2,7 @@ import {mkdir,readFile,readdir,rename,rm,writeFile,stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {summarizeHistory,type HistoryRecord,type HistorySummary} from '../../packages/core/src/history'
+import {applyReviewDecision,type ReviewDecision} from '../../packages/core/src/review'
 import {resultKey} from '../../packages/core/src/profiles'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export class HistoryStore{
@@ -58,6 +59,16 @@ export class HistoryStore{
     return this.enqueue(id,async()=>{const record=await this.read(id);if(record.state.status==='running')throw new Error('Review requires a finished run')
       const allowed=new Set(record.state.results.filter(r=>r.comparison).map(resultKey))
       record.reviewed=[...new Set<string>(keys.filter(k=>allowed.has(k)))];await this.write(record);return record.reviewed
+    })
+  }
+  decide(value:unknown,key:unknown,decision:unknown){
+    const id=this.id(value)
+    if(typeof key!=='string'||typeof decision!=='string'||!['expected','unexpected','clear'].includes(decision))throw new Error('Invalid review decision')
+    return this.enqueue(id,async()=>{const record=await this.read(id)
+      if(record.state.status==='running')throw new Error('Review requires a finished run')
+      if(!record.state.results.some(r=>r.comparison&&r.referenceId&&r.targetId&&resultKey(r)===key))throw new Error('Comparison is unavailable')
+      const next=applyReviewDecision({approved:record.approved,reviewed:record.reviewed??[]},key,decision as ReviewDecision)
+      Object.assign(record,next);await this.write(record);return next
     })
   }
   remove(value:unknown){const id=this.id(value);return this.enqueue(id,async()=>{const record=await this.read(id);if(record.state.status==='running')throw new Error('Cannot delete an active run');await rm(this.path(id))})}
