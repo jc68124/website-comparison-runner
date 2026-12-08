@@ -42,7 +42,7 @@ async function main(){
         browserInventory:async()=>({directory:'test',entries:[{id:'chromium',state:'ready'}]}),
         runState:async()=>null,
         listAuthProfiles:async()=>[],
-        copyCollections:async()=>{},
+        copyCollections:async(profiles,single)=>{window.copiedConfiguration=JSON.stringify(single?profiles[0]:profiles,null,2)+'\\n'},
         exportCollections:async()=>true
       }})
     `})
@@ -165,13 +165,18 @@ async function main(){
     assert.equal(revised[0].groups[0].targets.length,1)
     assert.equal(await editor.count(),0)
     await page.locator('[data-collection-row="New collection"]').getByRole('button',{name:'Export',exact:true}).click()
-    const config=page.getByLabel('Configuration JSON',{exact:true})
+    const exportDialog=page.getByRole('dialog',{name:'Export collection JSON',exact:true})
+    try{await exportDialog.waitFor({timeout:5000})}catch{throw new Error('Export dialog did not open. Renderer errors: '+JSON.stringify(errors)+'; body: '+(await page.locator('body').innerText()).slice(0,2000))}
+    const config=page.locator('dialog.detail-dialog[open]').getByRole('textbox',{name:'Configuration JSON',exact:true})
+    await config.waitFor({timeout:5000})
     const raw=JSON.parse(await config.inputValue())
     assert.equal(raw.groups.length,12)
     await page.getByRole('button',{name:'Copy JSON',exact:true}).click()
     await page.getByText('Copied to clipboard',{exact:true}).waitFor()
+    assert.deepEqual(await page.evaluate(()=>JSON.parse((window as unknown as {copiedConfiguration:string}).copiedConfiguration)),raw)
     await page.getByRole('button',{name:'Close',exact:true}).click()
     await page.getByRole('button',{name:'Import JSON',exact:true}).click()
+    await page.getByRole('dialog',{name:'Import collection JSON',exact:true}).waitFor({timeout:5000})
     await config.fill(JSON.stringify({...raw,groups:[{reference:'https://a.test/account?x=1',targets:['https://b.test/account?x=1']},{reference:'https://a.test/contact',targets:['https://b.test/contact']}],parallelPages:6}))
     await page.getByRole('button',{name:'Import collections',exact:true}).click()
     const imported=page.locator('[data-collection-row="New collection (2)"]')
@@ -190,6 +195,7 @@ async function main(){
     assert.equal(records[1].mode,'paths')
     assert.equal(records[1].parallelPages,6)
     await page.getByRole('button',{name:'Import JSON',exact:true}).click()
+    await page.getByRole('dialog',{name:'Import collection JSON',exact:true}).waitFor({timeout:5000})
     await config.fill(JSON.stringify([raw,{name:'invalid'}]))
     await page.getByRole('button',{name:'Import collections',exact:true}).click()
     await page.getByRole('alert').filter({hasText:'Collection 2:'}).waitFor()
