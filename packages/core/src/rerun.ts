@@ -5,7 +5,7 @@ export interface RerunRequest {sourceRunId:string;indices:number[];reuseReferenc
 export interface RerunCase extends ComparisonCase {referenceId?:string}
 export interface RerunPlan {sourceRunId:string;sourceIndices:number[];reuseReference:boolean;cases:RerunCase[]}
 export interface RerunSettings {plan:RerunPlan;tolerance:number;concurrency:number;name:string;matrix:boolean}
-function matches(c:ComparisonCase,row:CaseResult,target:CaptureRequest){return c.label===row.label&&target.url===row.target&&(c.reference.browser??'chromium')===(row.referenceBrowser??'chromium')&&(target.browser??'chromium')===(row.targetBrowser??'chromium')}
+function matches(c:ComparisonCase,row:CaseResult,target:CaptureRequest){return c.authMode===row.authMode&&c.label===row.label&&target.url===row.target&&(c.reference.browser??'chromium')===(row.referenceBrowser??'chromium')&&(target.browser??'chromium')===(row.targetBrowser??'chromium')}
 export function planRerun(record:HistoryRecord,input:RerunRequest):RerunSettings{
   if(record.state.id!==input.sourceRunId||record.state.status==='running')throw new Error('Select a finished source run.')
   if(typeof input.reuseReference!=='boolean'||!Array.isArray(input.indices)||!input.indices.length||input.indices.length>10000||input.indices.some(i=>!Number.isInteger(i)||i<0||i>=record.state.results.length)||new Set(input.indices).size!==input.indices.length)throw new Error('Select valid, distinct comparison rows.')
@@ -20,10 +20,10 @@ export function planRerun(record:HistoryRecord,input:RerunRequest):RerunSettings
     if(distinct.length!==1)throw new Error('Original capture configuration cannot be resolved for '+row.label+' → '+row.target)
     const {reference,target}=distinct[0],referenceId=input.reuseReference?row.referenceId:undefined
     if(input.reuseReference&&!referenceId)throw new Error('No saved reference for '+row.label+'. Choose fresh captures instead.')
-    const key=JSON.stringify([row.label,reference,referenceId])
+    const key=JSON.stringify([row.label,row.authMode,reference,referenceId])
     const existing=cases.get(key)
     if(existing)existing.targets.push(target)
-    else cases.set(key,{label:row.label,reference,referenceId,targets:[target]})
+    else cases.set(key,{label:row.label,authMode:row.authMode,reference,referenceId,targets:[target]})
   }
   return {plan:{sourceRunId:record.state.id,sourceIndices:[...input.indices],reuseReference:input.reuseReference,cases:[...cases.values()]},tolerance,concurrency:Math.min(8,Math.max(1,record.parallelPages??4)),name:'Rerun · '+record.name,matrix:record.state.browserMatrixEnabled??false}
 }

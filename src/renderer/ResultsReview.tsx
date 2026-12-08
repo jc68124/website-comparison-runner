@@ -1,9 +1,10 @@
+import {authVariantLabel} from '../../packages/core/src/auth'
 import {useMemo,useState} from 'react'
 import {browserPairLabel,resultBrowserLabel,type RunState,type CaseResult} from '../../packages/core/src/profiles'
 import {reviewItems,filterReview,nextUnreviewed,resultStatus,resultStatusLabels,type ReviewFilter,type ReviewSort,type ReviewDecision,type ResultStatus} from '../../packages/core/src/review'
 import {DetailButton,NavigationIndicator} from './NavigationWarnings'
 
-const filters:{value:ReviewFilter;label:string}[]=[{value:'all',label:'All results'},{value:'unreviewed',label:'Needs review'},{value:'expected',label:'Expected'},{value:'unexpected',label:'Unexpected'},{value:'unchanged',label:'Unchanged'},{value:'changed',label:'All changes'},{value:'visual',label:'Visual changes'},{value:'dom',label:'DOM changes'},{value:'warnings',label:'Navigation warnings'},{value:'redirects',label:'Redirects / URL changes'},{value:'http',label:'HTTP status warnings'},{value:'errors',label:'Capture errors'}]
+const filters:{value:ReviewFilter;label:string}[]=[{value:'all',label:'All results'},{value:'unreviewed',label:'Needs review'},{value:'expected',label:'Expected'},{value:'unexpected',label:'Unexpected'},{value:'unchanged',label:'Unchanged'},{value:'changed',label:'All changes'},{value:'visual',label:'Visual changes'},{value:'dom',label:'DOM changes'},{value:'warnings',label:'Navigation warnings'},{value:'redirects',label:'Redirects / URL changes'},{value:'http',label:'HTTP status warnings'},{value:'errors',label:'Capture errors'},{value:'authenticated',label:'With auth'},{value:'anonymous',label:'Without auth'}]
 type Preferences={runId:string;filter:ReviewFilter;sort:ReviewSort;query:string;browser:string;selected:number[];reuse:boolean;limit:number;selecting:boolean}
 const defaults=(runId:string):Preferences=>({runId,filter:'all',sort:'original',query:'',browser:'all',selected:[],reuse:false,limit:100,selecting:false})
 export function useResultsReview(state:RunState|null|undefined,approved:string[],reviewed:string[]){
@@ -34,7 +35,7 @@ export function ReviewInspectorActions({model,row,actions}:{model:ReviewModel;ro
   if(next)actions.onInspect(next.row);else actions.onReturn()
  }
  return <div className="review-decision-bar">
- <span className={'text-xs font-medium '+statusColors[status]}>{resultStatusLabels[status]}</span>
+ {row.authMode&&<span className="text-xs text-indigo-200">{authVariantLabel(row.authMode)}</span>}<span className={'text-xs font-medium '+statusColors[status]}>{resultStatusLabels[status]}</span>
  <span className="text-xs text-zinc-400">{remaining} remaining</span>
  <button type="button" className="btn btn-expected" disabled={actions.disabled||!actions.canReview} onClick={()=>void decide('expected')}>Mark expected</button>
  <button type="button" className="btn btn-danger" disabled={actions.disabled||!actions.canReview} onClick={()=>void decide('unexpected')}>Mark unexpected</button>
@@ -80,7 +81,7 @@ export function ResultsReview({model,state,actions,onExport,canExport=true}:{mod
  <div className="rounded-md border border-white/10"><table className="data-table review-table text-sm"><colgroup>{p.selecting&&<col className="w-8"/>}<col/><col/><col className="review-browser-col"/><col className="review-visual-col"/><col className="review-dom-col"/><col className="review-status-col"/><col className="review-action-col"/></colgroup><thead><tr>{p.selecting&&<th aria-label="Select"/>}<th>Reference page</th><th>Target</th><th>{state.browserMatrixEnabled?'Browser pair':'Browser'}</th><th>Visual</th><th>DOM</th><th>Status</th><th aria-label="Actions"/></tr></thead><tbody>{shown.map(item=>{
  const r=item.row,c=r.comparison,status=resultStatus(item),inspectable=!!(c&&r.referenceId&&r.targetId)
  return <tr key={item.index} data-comparison-row={item.index}>{p.selecting&&<td><input type="checkbox" aria-label={'Select comparison '+(item.index+1)} checked={selected.has(item.index)} disabled={!ready} onChange={e=>select([item.index],e.target.checked)}/></td>}
- <td className="break-all">{r.label}{r.referenceAuthentication&&<span className="ml-1 text-xs text-indigo-200" title={r.referenceAuthentication.id}>· Auth</span>}<NavigationIndicator issues={c?.navigationWarnings?.reference} side="Reference"/></td>
+ <td className="break-all">{r.label}{r.authMode&&<div className="text-xs text-zinc-400">{authVariantLabel(r.authMode)}</div>}{r.referenceAuthentication&&<span className="ml-1 text-xs text-indigo-200" title={r.referenceAuthentication.id}>· Auth</span>}<NavigationIndicator issues={c?.navigationWarnings?.reference} side="Reference"/></td>
  <td className="break-all">{r.target}{r.targetAuthentication&&<span className="ml-1 text-xs text-indigo-200" title={r.targetAuthentication.id}>· Auth</span>}<NavigationIndicator issues={c?.navigationWarnings?.target} side="Target"/></td>
  <td className="text-xs">{resultBrowserLabel(r.referenceBrowser,r.targetBrowser,state.browserMatrixEnabled)}</td>
  <td data-visual className={'tabular-nums '+(c?(c.visual.changedPixels?'text-amber-200':'text-emerald-300'):'text-zinc-400')}>{c?(c.visual.ratio*100).toFixed(3)+'%':'—'}</td>

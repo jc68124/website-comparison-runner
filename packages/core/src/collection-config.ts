@@ -63,7 +63,7 @@ export function importCopies(existing:readonly Profile[],incoming:readonly Profi
 }
 function pathOf(u:URL){return u.pathname+u.search+u.hash}
 function exactComparisons(p:Profile){
- return planProfile(p).flatMap(c=>c.targets.map(t=>JSON.stringify([c.reference,t]))).sort()
+ return planProfile(p).flatMap(c=>c.targets.map(t=>JSON.stringify([c.authMode,c.reference,t]))).sort()
 }
 export function convertToSharedPaths(input:Profile):Profile{
  const profile=normalizeCollection(input)
@@ -84,7 +84,7 @@ export function convertToSharedPaths(input:Profile):Profile{
 export function convertToPairedUrls(input:Profile):Profile{
  const profile=normalizeCollection(input)
  if(profile.mode==='urls')return profile
- const cases=planProfile({...profile,browserPairs:undefined})
+ const cases=planProfile({...profile,browserPairs:undefined,authentication:undefined})
  const converted:Profile={...profile,mode:'urls',groups:cases.map(c=>({reference:c.reference.url,targets:c.targets.map(t=>t.url)})),reference:'',targets:[],paths:[]}
  if(JSON.stringify(exactComparisons(profile))!==JSON.stringify(exactComparisons(converted)))throw new Error('Conversion would change the original comparison requests.')
  return normalizeCollection(converted)

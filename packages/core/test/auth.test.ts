@@ -6,7 +6,12 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {validateAuthConfig,parseSession,assertAuthScope,assignedAuth,resolveAuth,type AuthConfig} from '../src/auth'
 import {defaultProfile,planProfile} from '../src/profiles'
-import {verifyReference} from '../src/rerun'
+import {verifyReference,planRerun} from '../src/rerun'
+import {convertToPairedUrls,convertToSharedPaths,parseCollections,serializeCollections} from '../src/collection-config'
+import {filterReview,reviewItems} from '../src/review'
+import {buildReport} from '../src/report'
+import type {HistoryRecord} from '../src/history'
+import type {Profile,CaseResult} from '../src/profiles'
 import {AuthStore,type SecretCodec} from '../../../src/main/auth-store'
 import type {CaptureManifest} from '../src/index'
 const origin='https://dev.example.test',other='https://uat.example.test'
@@ -65,4 +70,37 @@ test('IndexedDB-only state is preserved without requiring cookies or local stora
  assert.deepEqual(parseSession(JSON.stringify(state),config),state)
  assert.throws(()=>parseSession({cookies:[],origins:[{origin,localStorage:[],indexedDB:[]}]},config),/No usable/)
  assert.throws(()=>parseSession({cookies:[],origins:[{origin,localStorage:[],indexedDB:{}}]},config),/Invalid origin storage/)
+})
+
+test('per-page choices expand independently, preserve matrix counts and bypass saved sessions for anonymous variants',()=>{
+ const p:Profile={...defaultProfile,reference:origin,targets:[other],paths:['/public','/account','/contact'],authentication:{reference:id,target:id2,pageModes:[{url:origin+'/public',mode:'anonymous'},{url:origin+'/account',mode:'authenticated'},{url:origin+'/contact',mode:'both'}]},browserPairs:[{reference:'chromium',target:'firefox'},{reference:'firefox',target:'chromium'}]}
+ const cases=planProfile(p)
+ assert.equal(cases.length,8)
+ assert.equal(cases.filter(c=>c.authMode==='anonymous').length,4)
+ assert.equal(cases.filter(c=>c.authMode==='authenticated').length,4)
+ for(const c of cases){assert.equal(c.reference.authProfileId,c.authMode==='authenticated'?id:undefined);assert.equal(c.targets[0].authProfileId,c.authMode==='authenticated'?id2:undefined)}
+ const config=parseCollections(serializeCollections([p],true))[0]
+ assert.deepEqual(planProfile(config),cases)
+ const paired=convertToPairedUrls(p)
+ assert.equal(paired.groups?.length,3)
+ assert.deepEqual(convertToSharedPaths(paired).paths,p.paths)
+ assert.deepEqual(planProfile(convertToSharedPaths(paired)),cases)
+ assert.throws(()=>planProfile({...p,authentication:{pageModes:[{url:origin+'/account',mode:'both'}]}}),/With auth requires/)
+ assert.throws(()=>planProfile({...p,authentication:{...p.authentication,pageModes:[{url:origin+'/account',mode:'both'},{url:origin+'/account',mode:'anonymous'}]}}),/Duplicate page/)
+ const large:Profile={...p,paths:Array.from({length:200},(_,i)=>'/'+i),targets:Array.from({length:10},(_,i)=>'https://t'+i+'.test'),browserPairs:[{reference:'chromium',target:'chromium'},{reference:'chromium',target:'firefox'},{reference:'chromium',target:'webkit'}],authentication:{reference:id,pageModes:Array.from({length:200},(_,i)=>({url:origin+'/'+i,mode:'both'}))}}
+ assert.throws(()=>planProfile(large),/10,000/)
+})
+test('reruns distinguish auth variants even when the same URL/browser has failed',()=>{
+ const p:Profile={...defaultProfile,reference:origin,targets:[other],paths:['/account'],authentication:{reference:id,target:id2,pageModes:[{url:origin+'/account',mode:'both'}]}}
+ const cases=planProfile(p),rows:CaseResult[]=cases.map(c=>({label:c.label,authMode:c.authMode,target:c.targets[0].url,referenceBrowser:c.reference.browser,targetBrowser:c.targets[0].browser,error:'fixture failure'}))
+ const record:HistoryRecord={schema:1,kind:'collection',name:p.name,createdAt:1,applicationVersion:'test',profile:p,approved:[],state:{id:'source',status:'completed',total:2,completed:2,results:rows,tolerance:0}}
+ const rerun=(index:number)=>planRerun(record,{sourceRunId:'source',indices:[index],reuseReference:false}).plan.cases[0]
+ assert.equal(rerun(0).authMode,'authenticated');assert.equal(rerun(0).reference.authProfileId,id);assert.equal(rerun(0).targets[0].authProfileId,id2)
+ assert.equal(rerun(1).authMode,'anonymous');assert.equal(rerun(1).reference.authProfileId,undefined);assert.equal(rerun(1).targets[0].authProfileId,undefined)
+ const both=planRerun(record,{sourceRunId:'source',indices:[0,1],reuseReference:false}).plan
+ assert.equal(both.cases.length,2)
+ assert.deepEqual(filterReview(reviewItems(rows),'authenticated','original','','all').map(r=>r.index),[0])
+ assert.deepEqual(filterReview(reviewItems(rows),'anonymous','original','','all').map(r=>r.index),[1])
+ const html=buildReport(record.state)
+ assert.ok(html.includes('With auth'));assert.ok(html.includes('Without auth'))
 })

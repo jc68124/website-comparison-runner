@@ -11,7 +11,10 @@ export interface AuthProfile extends AuthConfig {id:string;revision:number;updat
 export interface AuthUse {id:string;revision:number}
 export interface AuthSession {use:AuthUse;config:AuthConfig;state:SessionState}
 export type AuthResolver=(id:string)=>AuthSession
-export interface AuthAssignments {reference?:string;target?:string;overrides?:{side:'reference'|'target';url:string;profileId:string|null}[]}
+export type PageAuthMode='authenticated'|'anonymous'|'both'
+export type AuthVariant=Exclude<PageAuthMode,'both'>
+export interface PageAuthChoice {url:string;mode:PageAuthMode}
+export interface AuthAssignments {pageModes?:PageAuthChoice[]; reference?:string;target?:string;overrides?:{side:'reference'|'target';url:string;profileId:string|null}[]}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function authId(value:unknown):string{if(typeof value!=='string'||!uuid.test(value))throw new Error('Invalid authentication profile');return value}
 export function authUrl(value:unknown):URL{if(typeof value!=='string'||value.length>4096)throw new Error('Enter an HTTP(S) URL');let u:URL;try{u=new URL(value)}catch{throw new Error('Enter a valid HTTP(S) URL')}if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw new Error('Use HTTP(S) without embedded credentials');return u}
@@ -36,7 +39,10 @@ export function validateAssignments(value:unknown):AuthAssignments|undefined{
  if(v.overrides!==undefined&&(!Array.isArray(v.overrides)||v.overrides.length>4000))throw new Error('Invalid authentication overrides')
  const overrides=v.overrides?.map(o=>{if(!o||!['reference','target'].includes(o.side))throw new Error('Invalid override side');return {side:o.side,url:authUrl(o.url).href,profileId:o.profileId===null?null:authId(o.profileId)}})
  if(overrides&&new Set(overrides.map(o=>o.side+':'+o.url)).size!==overrides.length)throw new Error('Duplicate authentication override')
- return {reference,target,overrides}
+ if(v.pageModes!==undefined&&(!Array.isArray(v.pageModes)||v.pageModes.length>200))throw new Error('Invalid page authentication choices')
+ const pageModes=v.pageModes?.map(p=>{if(!p||!['authenticated','anonymous','both'].includes(p.mode))throw new Error('Invalid page authentication mode');return {url:authUrl(p.url).href,mode:p.mode}})
+ if(pageModes&&new Set(pageModes.map(p=>p.url)).size!==pageModes.length)throw new Error('Duplicate page authentication choice')
+ return {reference,target,overrides,pageModes}
 }
 export function assignedAuth(a:AuthAssignments|undefined,side:'reference'|'target',url:string):string|undefined{
  const override=a?.overrides?.find(o=>o.side===side&&o.url===authUrl(url).href)
@@ -85,3 +91,6 @@ export function parseSession(input:unknown,config:AuthConfig,filterOutside=false
  return result
 }
 export interface AuthLoginRequest {id:string;browser:BrowserId}
+
+export function pageAuthMode(a:AuthAssignments|undefined,url:string):PageAuthMode|undefined{return a?.pageModes?.find(p=>p.url===authUrl(url).href)?.mode}
+export function authVariantLabel(mode:AuthVariant):string{return mode==='authenticated'?'With auth':'Without auth'}

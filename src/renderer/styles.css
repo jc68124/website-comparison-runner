@@ -146,3 +146,7 @@ html { scrollbar-gutter:stable; }
 .collection-list-table th:nth-child(4) { width:13%; }
 .collection-list-table td { vertical-align:middle; }
 .collection-json { resize:vertical; min-height:12rem; font-size:.8rem!important; }
+
+.page-auth-table { table-layout:fixed; font-size:.8125rem; }
+.page-auth-table td { vertical-align:middle; }
+.page-auth-table th:not(:first-child), .page-auth-table td:not(:first-child) { text-align:center; }
