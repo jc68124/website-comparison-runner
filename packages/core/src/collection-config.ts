@@ -47,7 +47,7 @@ export function parseCollections(json:string):Profile[]{
  return entries.map((entry,i)=>{try{return normalizeCollection(entry)}catch(e){throw new Error('Collection '+(i+1)+': '+(e instanceof Error?e.message:String(e)))}})
 }
 export function serializeCollections(profiles:readonly Profile[],single=false):string{
- if(!profiles.length||profiles.length>MAX_IMPORT_COLLECTIONS||single&&profiles.length!==1)throw new Error('Export 1–200 collections at a time')
+ if(!Array.isArray(profiles)||typeof single!=='boolean'||!profiles.length||profiles.length>MAX_IMPORT_COLLECTIONS||single&&profiles.length!==1)throw new Error('Export 1–200 collections at a time')
  const clean=profiles.map(normalizeCollection),json=JSON.stringify(single?clean[0]:clean,null,2)+'\n'
  if(new TextEncoder().encode(json).length>MAX_CONFIG_BYTES)throw new Error('Configuration exceeds 2 MB')
  return json
@@ -56,7 +56,7 @@ export function importCopies(existing:readonly Profile[],incoming:readonly Profi
  const names=new Set(existing.map(p=>p.name.toLowerCase())),copies:Profile[]=[]
  for(const profile of incoming){
   let name=profile.name,n=2
-  while(names.has(name.toLowerCase())){const suffix=' ('+n+++')';name=profile.name.slice(0,120-suffix.length)+suffix}
+  while(names.has(name.toLowerCase())){const suffix=' ('+(n++)+')';name=profile.name.slice(0,120-suffix.length)+suffix}
   names.add(name.toLowerCase());copies.push({...profile,name})
  }
  return copies

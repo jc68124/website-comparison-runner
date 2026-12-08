@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 import {build} from 'vite'
 import {testReviewUI} from './test-review-ui'
+import {testWorkspaceLayout} from './test-workspace-layout'
 process.env.PLAYWRIGHT_BROWSERS_PATH=resolve('.playwright')
 async function main(){
   await build()
@@ -39,7 +40,10 @@ async function main(){
         appInfo:async()=>({version:'test',platform:'win32',portable:false,distribution:'development',dataDirectory:'test'}),
         updateStatus:async()=>({state:'idle',canInstall:false,publisherConfigured:false}),
         browserInventory:async()=>({directory:'test',entries:[{id:'chromium',state:'ready'}]}),
-        runState:async()=>null
+        runState:async()=>null,
+        listAuthProfiles:async()=>[],
+        copyCollections:async()=>{},
+        exportCollections:async()=>true
       }})
     `})
     const address=server.address()
@@ -50,6 +54,11 @@ async function main(){
       throw new Error('Renderer did not start. Errors: '+JSON.stringify(errors)+'; body: '+(await page.locator('body').innerText()).slice(0,500))
     }
     await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
+    assert.equal(await page.locator('[data-url-pair-editor]').count(),0)
+    const create=()=>page.getByRole('button',{name:'Create collection',exact:true}).click()
+    const edit=()=>page.locator('[data-collection-row="New collection"]').getByRole('button',{name:'Edit',exact:true}).click()
+    const back=()=>page.getByRole('button',{name:'← Collections',exact:true}).click()
+    await create()
     const editor=page.locator('[data-url-pair-editor]')
     const rows=editor.locator('[data-url-pair-rows] > [data-url-pair-row]')
     async function verify(count:number){
@@ -85,14 +94,16 @@ async function main(){
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('profiles')??'[]'))
     assert.equal(saved[0].groups.length,13)
     assert.equal(saved[0].groups[0].targets.length,2)
+    assert.equal(await editor.count(),0)
+    await edit()
     await verify(14)
     console.log('Typed URLs, 13 consecutive pairs, extra target and save verified')
     // Match the reported workflow: create a fresh collection, type a pair,
     // switch directly to a saved collection without reloading the window,
     // then edit it. Repeat the switch to exercise sibling reconciliation.
-    const collectionSelect=page.getByLabel('Saved collection',{exact:true})
+    await back()
     for(let attempt=0;attempt<3;attempt++){
-      await collectionSelect.selectOption({value:''})
+      await create()
       await verify(1)
       const ref=page.getByLabel('Reference URL 1',{exact:true})
       const target=page.getByLabel('Target URL 1.1',{exact:true})
@@ -103,7 +114,9 @@ async function main(){
       await page.getByRole('button',{name:'Save collection',exact:true}).click()
       await page.getByText('Row 1: Reference: Enter a valid HTTP(S) URL without credentials.',{exact:true}).waitFor()
       await verify(2)
-      await collectionSelect.selectOption({value:saved[0].name})
+      page.once('dialog',dialog=>dialog.accept())
+      await back()
+      await edit()
       await verify(14)
       assert.equal(await page.getByLabel('Reference URL 1',{exact:true}).inputValue(),'https://a.test/1')
       const nextReference=page.getByLabel('Reference URL 14',{exact:true})
@@ -114,14 +127,14 @@ async function main(){
       await verify(15)
       await page.getByRole('button',{name:'Remove URL pair 14',exact:true}).click()
       await verify(14)
+      await page.getByRole('button',{name:'Save collection',exact:true}).click()
+      await page.getByText('Collection saved',{exact:true}).waitFor()
     }
     console.log('Repeated new/saved collection switches and typed entry verified')
     await page.reload()
     await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'URL collections',exact:true}).click()
-    const savedSelect=page.getByLabel('Saved collection',{exact:true})
-    assert.equal(await savedSelect.inputValue(),'')
-    await savedSelect.selectOption({value:saved[0].name})
-    assert.equal(await savedSelect.inputValue(),saved[0].name)
+    assert.equal(await editor.count(),0)
+    await edit()
     await verify(14)
     for(let i=1;i<=13;i++){
       assert.equal(await page.getByLabel('Reference URL '+i,{exact:true}).inputValue(),'https://a.test/'+i)
@@ -150,9 +163,42 @@ async function main(){
     assert.equal(revised[0].groups[3].reference,'https://a.test/5')
     assert.equal(revised[0].groups[11].reference,'https://a.test/new')
     assert.equal(revised[0].groups[0].targets.length,1)
+    assert.equal(await editor.count(),0)
+    await page.locator('[data-collection-row="New collection"]').getByRole('button',{name:'Export',exact:true}).click()
+    const config=page.getByLabel('Configuration JSON',{exact:true})
+    const raw=JSON.parse(await config.inputValue())
+    assert.equal(raw.groups.length,12)
+    await page.getByRole('button',{name:'Copy JSON',exact:true}).click()
+    await page.getByText('Copied to clipboard',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Close',exact:true}).click()
+    await page.getByRole('button',{name:'Import JSON',exact:true}).click()
+    await config.fill(JSON.stringify({...raw,groups:[{reference:'https://a.test/account?x=1',targets:['https://b.test/account?x=1']},{reference:'https://a.test/contact',targets:['https://b.test/contact']}],parallelPages:6}))
+    await page.getByRole('button',{name:'Import collections',exact:true}).click()
+    const imported=page.locator('[data-collection-row="New collection (2)"]')
+    await imported.waitFor()
+    await imported.getByRole('button',{name:'Edit',exact:true}).click()
+    await page.getByRole('button',{name:'Shared page paths',exact:true}).click()
+    assert.equal(await page.getByLabel('Reference URL',{exact:true}).inputValue(),'https://a.test')
+    assert.equal(await page.getByLabel('Target URLs (one per line)',{exact:true}).inputValue(),'https://b.test')
+    assert.equal(await page.getByLabel('Page paths (one per line)',{exact:true}).inputValue(),'/account?x=1\n/contact')
+    assert.equal(await page.getByLabel('Parallel pages',{exact:true}).inputValue(),'6')
+    await page.getByRole('button',{name:'Save collection',exact:true}).click()
+    await imported.waitFor()
+    assert.ok((await imported.innerText()).includes('Shared page paths'))
+    const records=await page.evaluate(()=>JSON.parse(localStorage.getItem('profiles')??'[]'))
+    assert.equal(records[0].groups.length,12)
+    assert.equal(records[1].mode,'paths')
+    assert.equal(records[1].parallelPages,6)
+    await page.getByRole('button',{name:'Import JSON',exact:true}).click()
+    await config.fill(JSON.stringify([raw,{name:'invalid'}]))
+    await page.getByRole('button',{name:'Import collections',exact:true}).click()
+    await page.getByRole('alert').filter({hasText:'Collection 2:'}).waitFor()
+    await page.getByRole('button',{name:'Close',exact:true}).click()
+    assert.equal(await page.locator('[data-collection-row]').count(),2)
     assert.deepEqual(errors,[])
-    console.log('URL editor UI regression passed')
+    console.log('URL editor and JSON import/export regression passed')
     await testReviewUI(browser,'http://127.0.0.1:'+address.port+'/')
+    await testWorkspaceLayout(browser,'http://127.0.0.1:'+address.port+'/')
   }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})
