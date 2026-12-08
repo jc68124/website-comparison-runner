@@ -5,6 +5,7 @@ import {resolve} from 'node:path'
 import {CaptureBrowserPool} from '../packages/core/src/capture-pool'
 import {compareCaptures} from '../packages/core/src/visual'
 import {hasNavigationWarnings,hasHttpFailure} from '../packages/core/src/navigation'
+import type {BrowserId} from '../packages/core/src/browsers'
 import {launchCaptureServer,type CaptureServer} from '../packages/core/src/browser-runtime'
 process.env.PLAYWRIGHT_BROWSERS_PATH??=resolve('.playwright')
 async function main(){
@@ -53,10 +54,15 @@ async function main(){
       assert.ok(owned)
       const process=owned.server.process()
       assert.equal(process.exitCode,null)
+      let kills=0,closes=0
+      const kill=owned.server.kill.bind(owned.server),close=owned.server.close.bind(owned.server)
+      owned.server.kill=()=>{kills++;return kill()}
+      owned.server.close=()=>{closes++;return close()}
       controller.abort()
       await assert.rejects(pool.capture(request))
       await pool.close()
       assert.ok(process.exitCode!==null||process.signalCode!==null,'Owned browser process exited after cancellation')
+      assert.equal(kills,1);assert.equal(closes,0)
       assert.equal(independent.isConnected(),true,'Unrelated browser remains connected')
       const page=await independent.newPage()
       await page.goto(request.url)
@@ -77,7 +83,23 @@ async function main(){
       assert.equal(connected,false)
       assert.ok(late.server.process().exitCode!==null||late.server.process().signalCode!==null)
     }finally{release();await delayed.close();await late.server.kill()}
-    console.log('Shared browser and isolated capture contexts smoke test passed')
+    // Exercise the new server transport in the other managed engines too,
+    // when CI installed them. Normal completion must still close gracefully.
+    const engines:BrowserId[]=process.env.BROWSER_SCOPE==='chromium'?['chromium']:['chromium','firefox','webkit']
+    for(const engine of engines){
+      let handle:CaptureServer|undefined
+      const ordinary=new CaptureBrowserPool(new AbortController().signal,async id=>{handle=await launchCaptureServer(id);return handle})
+      try{
+        const shot=await ordinary.capture({...request,browser:engine})
+        assert.equal(shot.manifest.browser,engine)
+        assert.ok(handle)
+        const process=handle.server.process()
+        await ordinary.close()
+        assert.ok(process.exitCode!==null||process.signalCode!==null)
+      }finally{await ordinary.close()}
+      console.log(engine+' owned browser graceful close passed')
+    }
+    console.log('Shared browser, isolated contexts and force cancellation smoke test passed')
   }finally{await pool.close();server.close()}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})

@@ -15,6 +15,7 @@ export class CaptureBrowserPool{
  private closed=false
  private closing?:Promise<void>
  private killing?:Promise<void>
+ private resolveForcedClose?:()=>void
  constructor(private readonly signal:AbortSignal,private readonly launch:typeof launchCaptureServer=launchCaptureServer,private readonly auth?:AuthResolver){
   signal.addEventListener('abort',this.abort,{once:true})
  }
@@ -60,11 +61,15 @@ export class CaptureBrowserPool{
   // escalate a normal close already in progress.
   const finish=()=>{this.signal.removeEventListener('abort',this.abort);this.owned.clear()}
   if(force){
-   if(!this.killing)this.killing=Promise.allSettled([...this.owned].map(entry=>this.terminate(entry,true))).then(finish)
+   if(!this.killing)this.killing=Promise.allSettled([...this.owned].map(entry=>this.terminate(entry,true))).then(()=>{finish();this.resolveForcedClose?.()})
    return this.killing
   }
   if(this.killing)return this.killing
-  if(!this.closing)this.closing=Promise.allSettled([...this.owned].map(entry=>this.terminate(entry,false))).then(async()=>{if(this.killing)await this.killing;else finish()})
+  if(!this.closing){
+   const forced=new Promise<void>(resolve=>{this.resolveForcedClose=resolve})
+   const graceful=Promise.allSettled([...this.owned].map(entry=>this.terminate(entry,false))).then(async()=>{if(this.killing)await this.killing;else finish()})
+   this.closing=Promise.race([graceful,forced])
+  }
   return this.closing
  }
 }
