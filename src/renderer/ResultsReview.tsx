@@ -35,14 +35,14 @@ export function ReviewInspectorActions({model,row,actions}:{model:ReviewModel;ro
  }
  return <div className="review-decision-bar">
  <span className={'text-xs font-medium '+statusColors[status]}>{resultStatusLabels[status]}</span>
- <span className="text-xs text-zinc-400">{remaining} to review</span>
+ <span className="text-xs text-zinc-400">{remaining} remaining</span>
  <button type="button" className="btn btn-expected" disabled={actions.disabled||!actions.canReview} onClick={()=>void decide('expected')}>Mark expected</button>
  <button type="button" className="btn btn-danger" disabled={actions.disabled||!actions.canReview} onClick={()=>void decide('unexpected')}>Mark unexpected</button>
  <button type="button" className="btn btn-outline btn-small" disabled={actions.disabled||!next} onClick={()=>next&&actions.onInspect(next.row)}>Skip</button>
  {(item.expected||item.reviewed)&&<button type="button" className="btn btn-plain btn-small" disabled={actions.disabled||!actions.canReview} onClick={()=>void decide('clear')}>Clear decision</button>}
  </div>
 }
-export function ResultsReview({model,state,actions,onExport}:{model:ReviewModel;state:RunState;actions:ReviewActions;onExport?:()=>void}){
+export function ResultsReview({model,state,actions,onExport,canExport=true}:{model:ReviewModel;state:RunState;actions:ReviewActions;onExport?:()=>void;canExport?:boolean}){
  const {items,visible,preferences:p,selected,count,update,select}=model
  const shown=visible.slice(0,p.limit),pairs=[...new Set(items.map(i=>browserPairLabel(i.row.referenceBrowser,i.row.targetBrowser)))].sort()
  const ready=actions.canReview&&!actions.disabled
@@ -53,11 +53,11 @@ export function ResultsReview({model,state,actions,onExport}:{model:ReviewModel;
  return <div className="space-y-2">
  <div className="review-toolbar">
  <button type="button" className="btn btn-primary" disabled={!ready||!next} onClick={()=>next&&actions.onInspect(next.row)}>Start reviewing{remaining?' ('+remaining+')':''}</button>
- <span className={'text-xs '+(remaining?'text-amber-200':'text-emerald-300')}>{remaining?remaining+' need review':'Review complete'}</span>
+ {state.status!=='running'&&!remaining&&items.length>0&&<span className="text-xs text-emerald-300">Review complete</span>}
  {unexpected>0&&<button type="button" className="detail-link text-rose-300" onClick={()=>update({filter:'unexpected',limit:100})}>{unexpected} unexpected</button>}
  <div className="review-toolbar-spacer"/>
  <button type="button" className="btn btn-outline btn-small" aria-expanded={p.selecting} disabled={!ready} onClick={()=>update({selecting:!p.selecting,selected:[]})}>{p.selecting?'Done selecting':'Rerun…'}</button>
- {onExport&&<button type="button" className="btn btn-outline btn-small" disabled={!ready} onClick={onExport}>Export HTML</button>}
+ {onExport&&<button type="button" className="btn btn-outline btn-small" disabled={actions.disabled||!canExport} onClick={onExport}>Export HTML</button>}
  </div>
  <div className="review-filterbar">
  <input aria-label="Search results" placeholder="Search URLs…" value={p.query} onChange={e=>update({query:e.target.value,limit:100})}/>

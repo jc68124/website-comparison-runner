@@ -4,7 +4,7 @@ import type {NavigationIssue,NavigationWarnings} from '../../packages/core/src/n
 export function DetailDialog({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),id=useId()
  useLayoutEffect(()=>{const el=dialog.current;if(!el)return;el.showModal();return()=>{if(el.open)el.close()}},[])
- return <dialog ref={dialog} className="detail-dialog" aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+ return <dialog ref={dialog} className="detail-dialog" aria-labelledby={id} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose()}} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)onClose()}}>
  <div className="detail-dialog-content"><header><h2 id={id} className="font-semibold">{title}</h2><button type="button" className="btn btn-outline btn-small" onClick={onClose} autoFocus>Close</button></header><div className="detail-dialog-body">{children}</div></div></dialog>
 }
 export function DetailButton({title,label,children,tone='warning'}:{title:string;label:string;children:ReactNode;tone?:'warning'|'error'}){
