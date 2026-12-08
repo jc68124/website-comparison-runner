@@ -16,7 +16,7 @@ export function validateAuthConfig(value:unknown):AuthConfig{
  if(typeof v.name!=='string'||!v.name.trim()||v.name.length>100)throw new Error('Enter a profile name (up to 100 characters)')
  if(!Array.isArray(v.origins)||!v.origins.length||v.origins.length>20)throw new Error('Specify 1–20 allowed origins')
  const origins=[...new Set(v.origins.map(s=>{const u=authUrl(s);if(u.pathname!=='/'||u.search||u.hash)throw new Error('Allowed origins must contain only scheme, host and optional port');return u.origin}))]
- const loginUrl=authUrl(v.loginUrl).href,verifyUrl=authUrl(v.verifyUrl).href,expectedUrl=authUrl(v.expectedUrl||verifyUrl).href
+ const verifyUrl=authUrl(v.verifyUrl).href,loginUrl=authUrl(v.loginUrl||verifyUrl).href,expectedUrl=authUrl(v.expectedUrl||verifyUrl).href
  if(!origins.includes(new URL(verifyUrl).origin)||!origins.includes(new URL(expectedUrl).origin))throw new Error('Verification URLs must belong to an allowed origin')
  if(typeof v.selector!=='string'||v.selector.length>500)throw new Error('Invalid signed-in selector')
  if(!v.selector.trim())throw new Error('Enter a selector that is visible only when signed in')
@@ -63,7 +63,7 @@ export function parseSession(input:unknown,config:AuthConfig,filterOutside=false
   if(expires!==-1&&expires<=Date.now()/1000)continue
   const sameSites:Record<string,'Strict'|'Lax'|'None'>={strict:'Strict',lax:'Lax',none:'None',no_restriction:'None',unspecified:'Lax'}
   const sameSite=typeof c.sameSite==='string'?sameSites[c.sameSite.toLowerCase()]:c.sameSite===undefined?'Lax':undefined
-  if(!sameSite)throw new Error('Invalid cookie SameSite value')
+  if(!sameSite||!['Strict','Lax','None'].includes(sameSite))throw new Error('Invalid cookie SameSite value')
   if(c.partitionKey!==undefined&&typeof c.partitionKey!=='string')throw new Error('Unsupported partitioned cookie format')
   cookies.push({name:c.name,value:c.value,domain,path:c.path,expires,httpOnly:c.httpOnly,secure:c.secure,sameSite,...(typeof c.partitionKey==='string'?{partitionKey:c.partitionKey}:{})})
  }
