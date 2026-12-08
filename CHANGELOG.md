@@ -1,5 +1,11 @@
 # website-comparison-runner
 
+## 0.9.0
+
+### Minor Changes
+
+- 0bc22e8: Add encrypted authentication profiles with interactive browser sign-in, cookie and Playwright session imports, verification, independent reference/target defaults and per-URL overrides for protected website comparisons.
+
 ## 0.8.0
 
 ### Minor Changes
