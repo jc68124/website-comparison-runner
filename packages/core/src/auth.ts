@@ -1,6 +1,11 @@
 import type {BrowserContext} from 'playwright'
 import type {BrowserId} from './browsers'
-export type SessionState=Awaited<ReturnType<BrowserContext['storageState']>>
+type PlaywrightState=Awaited<ReturnType<BrowserContext['storageState']>>
+// Playwright's public storageState return type may omit IndexedDB even when
+// storageState({indexedDB:true}) includes it. Preserve its opaque JSON payload
+// without casting away the types of cookies and localStorage.
+export type SessionOrigin=PlaywrightState['origins'][number]&{indexedDB?:unknown[]}
+export type SessionState=Omit<PlaywrightState,'origins'>&{origins:SessionOrigin[]}
 export interface AuthConfig {name:string;origins:string[];loginUrl:string;verifyUrl:string;expectedUrl:string;selector:string}
 export interface AuthProfile extends AuthConfig {id:string;revision:number;updatedAt:number;hasSession:boolean;checkedAt?:number;verified?:boolean;cookieCount:number}
 export interface AuthUse {id:string;revision:number}

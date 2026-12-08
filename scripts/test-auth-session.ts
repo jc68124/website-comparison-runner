@@ -38,7 +38,32 @@ async function main(){
   await assert.rejects(pool.capture({...request,url:origin+'/denied',authProfileId:ids[0]}),/Authenticated capture failed/)
   await assert.rejects(pool.capture({...request,url:'http://example.test/',authProfileId:ids[0]}),/outside/)
   await assert.rejects(capturePage({...request,authProfileId:ids[0]}),/desktop/)
-  console.log('Authenticated sessions verify and remain isolated between parallel capture contexts')
+  const browser=await launchBrowser('chromium')
+  try{
+   const original=await browser.newContext()
+   const page=await original.newPage()
+   await page.goto(origin+'/login')
+   await page.evaluate(()=>new Promise<void>((resolve,reject)=>{
+    const request=indexedDB.open('session-fixture',1)
+    request.onupgradeneeded=()=>{request.result.createObjectStore('session')}
+    request.onerror=()=>reject(new Error('Could not open fixture database'))
+    request.onsuccess=()=>{const db=request.result,tx=db.transaction('session','readwrite');tx.objectStore('session').put('fixture-value','key');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(new Error('Could not write fixture database'))}}
+   }))
+   const saved=parseSession(await original.storageState({indexedDB:true}),config)
+   assert.ok(saved.origins.some(o=>o.indexedDB?.length))
+   await original.close()
+   const restored=await browser.newContext({storageState:saved})
+   const restoredPage=await restored.newPage()
+   await restoredPage.goto(origin+'/login')
+   const value=await restoredPage.evaluate(()=>new Promise<unknown>((resolve,reject)=>{
+    const request=indexedDB.open('session-fixture',1)
+    request.onerror=()=>reject(new Error('Could not open restored database'))
+    request.onsuccess=()=>{const db=request.result;try{const get=db.transaction('session','readonly').objectStore('session').get('key');get.onsuccess=()=>{db.close();resolve(get.result)};get.onerror=()=>{db.close();reject(new Error('Could not read restored database'))}}catch(error){db.close();reject(error)}}
+   }))
+   assert.equal(value,'fixture-value')
+   await restored.close()
+  }finally{await browser.close()}
+  console.log('Authenticated sessions verify and remain isolated between parallel capture contexts; IndexedDB state survives restoration')
  }finally{await pool.close();await new Promise<void>((res,rej)=>server.close(e=>e?rej(e):res()))}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})

@@ -57,3 +57,12 @@ test('vault encrypts session data, returns only metadata and invalidates scope c
   await store.remove(p.id);assert.deepEqual(await store.list(),[])
  }finally{await rm(dir,{recursive:true,force:true})}
 })
+
+test('IndexedDB-only state is preserved without requiring cookies or local storage',()=>{
+ const indexedDB=[{name:'fixture',version:1,stores:[]}]
+ const state=parseSession({cookies:[],origins:[{origin,localStorage:[],indexedDB}]},config)
+ assert.deepEqual(state.origins[0].indexedDB,indexedDB)
+ assert.deepEqual(parseSession(JSON.stringify(state),config),state)
+ assert.throws(()=>parseSession({cookies:[],origins:[{origin,localStorage:[],indexedDB:[]}]},config),/No usable/)
+ assert.throws(()=>parseSession({cookies:[],origins:[{origin,localStorage:[],indexedDB:{}}]},config),/Invalid origin storage/)
+})
