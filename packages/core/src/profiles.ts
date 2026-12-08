@@ -63,6 +63,6 @@ export function planProfile(p:Profile):ComparisonCase[]{
   })))
 }
 
-export interface RunState { sourceRunId?:string; reusedReference?:boolean;  historyError?:string; browserMatrixEnabled?:boolean; concurrency?:number; comparisonThreads?:number; startedAt?:number; finishedAt?:number; tolerance?:number; id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
+export interface RunState { cleanupPending?:boolean;  sourceRunId?:string; reusedReference?:boolean;  historyError?:string; browserMatrixEnabled?:boolean; concurrency?:number; comparisonThreads?:number; startedAt?:number; finishedAt?:number; tolerance?:number; id:string; status:'running'|'completed'|'cancelled'|'failed'; total:number; completed:number; results:CaseResult[]; error?:string }
 
 export function resultKey(r:CaseResult):string{return (r.referenceId??'')+':'+(r.targetId??'')}

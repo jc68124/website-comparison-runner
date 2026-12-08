@@ -37,7 +37,7 @@ export function ProfilesPanel({initialRun,initialResults=false}:{initialRun?:{pr
   const [concurrency,setConcurrency]=useState(initialRun?.concurrency??4)
   const [discovering,setDiscovering]=useState(false)
   const [starting,setStarting]=useState(false)
-  const busy=discovering||starting||state?.status==='running'
+  const busy=discovering||starting||state?.status==='running'||!!state?.cleanupPending
   const [approved,setApproved]=useState<string[]>([])
   const [reviewed,setReviewed]=useState<string[]>([])
   const [loadedReview,setLoadedReview]=useState('')
@@ -96,7 +96,7 @@ export function ProfilesPanel({initialRun,initialResults=false}:{initialRun?:{pr
     async function poll(){if(pending)return;pending=true;const revision=approvalRevision.current
       try{const value=await window.desktop.runState();if(!alive||revision!==approvalRevision.current||!value)return
         setState(value)
-        if(value.status!=='running'&&approvalRun.current!==value.id){approvalRun.current=value.id
+        if(value.status!=='running'&&!value.cleanupPending&&approvalRun.current!==value.id){approvalRun.current=value.id
           try{const record=await window.desktop.loadHistory(value.id);if(alive&&approvalRevision.current===revision&&approvalRun.current===value.id){setApproved(record.approved);setReviewed(record.reviewed??[]);setLoadedReview(value.id)}}catch{if(alive&&approvalRun.current===value.id)approvalRun.current=''}
         }
       }catch(e){if(alive)setError(String(e))}finally{pending=false}
@@ -113,7 +113,7 @@ export function ProfilesPanel({initialRun,initialResults=false}:{initialRun?:{pr
   async function inspect(row:CaseResult){if(!row.referenceId||!row.targetId||!row.comparison)return;setInspecting(true);setSelected(row);setInspection(undefined);setImages([]);setError('');try{const [a,b,result]=await Promise.all([window.desktop.loadCapture(row.referenceId),window.desktop.loadCapture(row.targetId),window.desktop.compare(row.referenceId,row.targetId,state?.tolerance??profile.tolerance)]);setImages([a,b]);setInspection({...row.comparison,navigationWarnings:row.comparison.navigationWarnings??result.navigationWarnings,visual:{...row.comparison.visual,diff:result.visual.diff,mask:result.visual.mask}})}catch(e){setSelected(undefined);setError(errorMessage(e))}finally{setInspecting(false)}}
   async function rerun(indices:number[],reuseReference:boolean){if(!state||state.status==='running'||loadedReview!==state.id)return;const sourceRunId=state.id;await startRun(()=>window.desktop.rerunSelected({sourceRunId,indices,reuseReference}))}
   function returnToResults(){setSelected(undefined);setInspection(undefined);setImages([])}
-  const reviewActions={disabled:!!busy||inspecting||reviewSaving,canReview:!!state&&state.status!=='running'&&!state.historyError&&loadedReview===state.id,onReturn:returnToResults,onInspect:(row:CaseResult)=>void inspect(row),onDecision:decision,onRerun:(indices:number[],reuse:boolean)=>void rerun(indices,reuse)}
+  const reviewActions={disabled:!!busy||inspecting||reviewSaving,canReview:!!state&&state.status!=='running'&&!state.cleanupPending&&!state.historyError&&loadedReview===state.id,onReturn:returnToResults,onInspect:(row:CaseResult)=>void inspect(row),onDecision:decision,onRerun:(indices:number[],reuse:boolean)=>void rerun(indices,reuse)}
   let urlComparisons=profile.mode==='urls'?(profile.groups??[]).filter(g=>!isBlankUrlGroup(g)).reduce((n,g)=>n+g.targets.filter(t=>t.trim()).length,0):profile.paths.length*profile.targets.length
   try{urlComparisons=planProfile({...profile,browserPairs:undefined}).reduce((n,c)=>n+c.targets.length,0)}catch{/* editor may be incomplete */}
   return <section className="card p-2.5 space-y-2">

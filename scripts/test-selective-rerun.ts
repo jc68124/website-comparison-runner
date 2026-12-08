@@ -15,7 +15,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH=resolve('.playwright')
 async function main(){
  const dir=await mkdtemp(join(tmpdir(),'wcr-rerun-'))
  const requests=new Map<string,number>()
- const server=createServer((req,res)=>{const path=req.url??'/';requests.set(path,(requests.get(path)??0)+1);res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body><h1>'+path+'</h1><p id="role">'+(req.headers.cookie?.includes('fixture=signed')?'Signed in':'Anonymous')+'</p></body></html>')})
+ const server=createServer((req,res)=>{const path=req.url??'/';requests.set(path,(requests.get(path)??0)+1);if(path==='/slow'){res.writeHead(200,{'Content-Type':'text/html'});res.write('<html><body>Waiting');return}res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body><h1>'+path+'</h1><p id="role">'+(req.headers.cookie?.includes('fixture=signed')?'Signed in':'Anonymous')+'</p></body></html>')})
  const captures=new CaptureStore(join(dir,'captures')),history=new HistoryStore(join(dir,'history')),runs=new RunManager(captures,history,'test')
  async function finished(id:string){for(let i=0;i<600;i++){if(!runs.active){const state=runs.snapshot();assert.equal(state?.id,id);assert.equal(state?.status,'completed');return history.load(id)}await delay(100)}throw new Error('Run did not finish')}
  try{
@@ -72,6 +72,34 @@ async function main(){
   assert.ok(signedChild.state.results[0].comparison&&!signedChild.state.results[0].error)
   assert.deepEqual(await history.load(mixed.state.id),mixed)
   console.log('Both authentication variants remain isolated and rerun independently')
+  // A stalled document must not leave the visible run status or elapsed time
+  // running while browser cleanup is in progress. Retain completed evidence.
+  const cancelledProfile:Profile={...p,groups:[{reference:base+'/reference',targets:[base+'/first',base+'/slow']}]}
+  const cancelledId=runs.start(cancelledProfile,1)
+  for(let i=0;i<300&&!requests.get('/slow');i++)await delay(100)
+  assert.ok(requests.get('/slow'),'Slow target started')
+  assert.equal(runs.snapshot()?.completed,1)
+  runs.cancel()
+  const stopped=runs.snapshot()
+  assert.equal(stopped?.id,cancelledId)
+  assert.equal(stopped?.status,'cancelled')
+  assert.ok(stopped?.finishedAt)
+  assert.equal(stopped?.cleanupPending,true)
+  const persisted=await history.load(cancelledId)
+  assert.equal(persisted.state.status,'cancelled')
+  assert.equal(persisted.state.completed,1)
+  assert.equal(persisted.state.results.length,1)
+  assert.equal(persisted.state.finishedAt,stopped.finishedAt)
+  assert.equal(persisted.state.cleanupPending,undefined)
+  runs.cancel()
+  for(let i=0;i<300&&runs.active;i++)await delay(100)
+  assert.equal(runs.active,false,'Cancelled capture released the run lock')
+  assert.equal(runs.snapshot()?.cleanupPending,false)
+  assert.equal(runs.snapshot()?.finishedAt,stopped.finishedAt)
+  assert.deepEqual(await history.load(cancelledId),persisted)
+  const afterCancel=await finished(runs.start({...p,groups:[{reference:base+'/reference',targets:[base+'/first']}]},1))
+  assert.ok(afterCancel.state.results[0].comparison&&!afterCancel.state.results[0].error)
+  console.log('Cancelled stalled navigation freezes timer, preserves partial history and allows a new run')
  }finally{runs.cancel();for(let i=0;i<100&&runs.active;i++)await delay(100);if(server.listening)await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));await rm(dir,{recursive:true,force:true})}
 }
 void main().catch(error=>{console.error(error);process.exitCode=1})
