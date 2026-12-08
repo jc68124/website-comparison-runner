@@ -185,11 +185,14 @@ async function main(){
     await page.getByRole('button',{name:'Shared page paths',exact:true}).click()
     assert.equal(await page.getByRole('button',{name:'Shared page paths',exact:true}).getAttribute('aria-pressed'),'true')
     const targets=page.getByRole('textbox',{name:'Target URLs (one per line)',exact:true})
-    const paths=page.getByRole('textbox',{name:'Page paths (one per line)',exact:true})
-    try{await targets.waitFor({timeout:5000});await paths.waitFor({timeout:5000})}catch{throw new Error('Shared paths editor did not expose its fields. Body: '+(await page.locator('body').innerText()).slice(0,2000))}
+    const paths=page.locator('[data-shared-path-row]')
+    try{await targets.waitFor({timeout:5000});await paths.nth(1).waitFor({timeout:5000})}catch{throw new Error('Shared paths editor did not expose its fields. Body: '+(await page.locator('body').innerText()).slice(0,2000))}
     assert.equal(await page.getByLabel('Reference URL',{exact:true}).inputValue(),'https://a.test')
     assert.equal(await targets.inputValue(),'https://b.test')
-    assert.equal(await paths.inputValue(),'/account?x=1\n/contact')
+    assert.equal(await paths.count(),3)
+    assert.equal(await page.getByLabel('Page path 1',{exact:true}).inputValue(),'/account?x=1')
+    assert.equal(await page.getByLabel('Page path 2',{exact:true}).inputValue(),'/contact')
+    assert.equal(await page.getByLabel('Page path 3',{exact:true}).inputValue(),'')
     assert.equal(await page.getByLabel('Parallel pages',{exact:true}).inputValue(),'6')
     await page.getByRole('button',{name:'Save collection',exact:true}).click()
     await imported.waitFor()

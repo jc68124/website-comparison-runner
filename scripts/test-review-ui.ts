@@ -11,7 +11,8 @@ function fixture(){
   const dom=i===0?[{kind:'changed' as const,path:'main',field:'text',before:'Original content',after:'Updated content'}]:[]
   const navigationWarnings={reference:[],target:i===1?[{kind:'redirect' as const,message:'HTTP 302 '+target+' → https://target.test/login. '+ 'Long redirect chain '.repeat(30)}]:[]}
   const comparison:ComparisonResult={referenceId,targetId,visual:{changedPixels:i===2?1:0,totalPixels:100,ratio:i===2?.01:0,width:320,height:240,diff:png,dimensionsChanged:false},dom,warnings:[],navigationWarnings}
-  rows.push({label,target,referenceId,targetId,comparison})
+  const authentication={id:'11111111-1111-4111-8111-111111111111',revision:1}
+  rows.push({label,target,referenceId,targetId,comparison,...(i===0?{authMode:'authenticated' as const,referenceAuthentication:authentication,targetAuthentication:authentication}:i===1?{authMode:'anonymous' as const}:{})})
   for(const [id,url] of [[referenceId,label],[targetId,target]])shots[id]={manifest:{id,requestedUrl:url,finalUrl:url,capturedAt:'2026-01-01',browser:'chromium',browserVersion:'test',viewport:{width:320,height:240},fullPage:false},nodes:[],screenshot:png,status:200,warnings:[]}
  }
  const state:RunState={id:'review-run',status:'completed',total:4,completed:4,results:rows,tolerance:0}
@@ -50,6 +51,9 @@ export async function testReviewUI(browser:Browser,url:string){
   const rows=workspace.locator('[data-comparison-row]')
   await rows.nth(3).waitFor()
   assert.equal(await rows.count(),4)
+  assert.equal(await rows.nth(0).getByText('With auth',{exact:true}).count(),1)
+  assert.equal(await rows.nth(0).getByText('· Auth',{exact:true}).count(),0)
+  assert.equal(await rows.nth(1).getByText('Without auth',{exact:true}).count(),1)
   assert.equal(await workspace.getByRole('checkbox').count(),0)
   assert.equal(await rows.nth(0).locator('[data-visual]').innerText(),'0.000%')
   assert.ok((await rows.nth(0).locator('[data-visual]').getAttribute('class'))?.includes('text-emerald-300'))
