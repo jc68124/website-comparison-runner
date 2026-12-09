@@ -20,3 +20,22 @@ test('added and removed elements retain only their own path',()=>{
   assert.equal(changes[0].referencePath,a.nodes[0].path);assert.equal(changes[0].targetPath,undefined)
   assert.equal(changes[1].targetPath,b.nodes[0].path);assert.equal(changes[1].referencePath,undefined)
 })
+
+test('complete capture compares every literal attribute, including long values and prototype names',()=>{
+ const a=shot('https://a.test','Link'),b=shot('https://b.test','Link')
+ a.manifest.domCaptureVersion=b.manifest.domCaptureVersion=2
+ a.nodes[0].attributes=Object.fromEntries([['id','link'],['href','https://a.test/about'],['data-custom','x'.repeat(2500)+'a'],['aria-expanded','false'],['disabled',''],['constructor','old'],['__proto__','old']])
+ b.nodes[0].attributes=Object.fromEntries([['id','link'],['href','https://b.test/about'],['data-custom','x'.repeat(2500)+'b'],['aria-expanded','true'],['readonly',''],['constructor','new'],['__proto__','new']])
+ const changes=compareDom(a,b)
+ assert.deepEqual(new Set(changes.map(d=>d.field)),new Set(['@href','@data-custom','@aria-expanded','@disabled','@readonly','@constructor','@__proto__']))
+ assert.equal(changes.find(d=>d.field==='@data-custom')?.after,'x'.repeat(2500)+'b')
+ assert.equal(changes.find(d=>d.field==='@disabled')?.before,'')
+ assert.equal(changes.find(d=>d.field==='@disabled')?.after,undefined)
+ assert.equal(changes.find(d=>d.field==='@readonly')?.before,undefined)
+ assert.equal(changes.find(d=>d.field==='@readonly')?.after,'')
+})
+test('different DOM capture versions cannot silently compare incomplete snapshots',()=>{
+ const a=shot('https://a.test','Link'),b=shot('https://b.test','Link')
+ b.manifest.domCaptureVersion=2
+ assert.throws(()=>compareDom(a,b),/Capture both pages again/)
+})

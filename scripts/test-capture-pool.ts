@@ -10,6 +10,12 @@ import {launchCaptureServer,type CaptureServer} from '../packages/core/src/brows
 process.env.PLAYWRIGHT_BROWSERS_PATH??=resolve('.playwright')
 async function main(){
   const server=createServer((req,res)=>{
+    if(req.url?.startsWith('/complete')){
+      const after=req.url.includes('after'),value=after?'after':'before',port=(server.address() as {port:number}).port
+      res.setHeader('Content-Type','text/html')
+      res.end('<!doctype html><html lang="'+value+'"><head><meta name="description" content="'+value+'"><style data-test="'+value+'">.hidden{display:none}</style><script data-script="'+value+'">window.fixture=true</script></head><body data-body="'+value+'"><input id="field" hidden value="'+value+'" placeholder="'+value+'" data-custom="'+('x'.repeat(2500)+value)+'" aria-expanded="'+(after?'true':'false')+'" '+(after?'readonly':'disabled')+'><template id="template"><b id="template-child" data-template="'+value+'">Template</b></template><div id="shadow"></div><script>document.querySelector("#shadow").attachShadow({mode:"open"}).innerHTML=\'<span id="shadow-child" data-shadow="'+value+'">Shadow</span>\'</script><svg viewBox="0 0 10 10"><circle id="svg" cx="'+(after?'2':'1')+'" r="1"/></svg><iframe id="embedded" src="http://localhost:'+port+'/frame?'+value+'"></iframe><div class="hidden" id="many">'+('<i></i>'.repeat(10050))+'<b id="last" data-last="'+value+'">'+('t'.repeat(2500)+value)+'</b></div><div id="masked"><span id="masked-child" data-dynamic="'+value+'"></span></div><div id="prototype" __proto__="'+value+'" constructor="'+value+'"></div></body></html>');return
+    }
+    if(req.url?.startsWith('/frame?')){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><body><button id="frame-child" data-frame="'+req.url.split('?')[1]+'">Frame</button></body></html>');return}
     if(req.url==='/redirect'){res.writeHead(302,{Location:'/destination'}).end();return}
     if(req.url==='/missing'||req.url==='/unavailable'){res.writeHead(req.url==='/missing'?404:503,{'Content-Type':'text/html'}).end('<html><body><h1>Unavailable</h1></body></html>');return}
     res.setHeader('Content-Type','text/html')
@@ -47,6 +53,26 @@ async function main(){
     assert.ok(hasNavigationWarnings(redirectComparison))
     assert.equal(redirectComparison.navigationWarnings?.reference.length,0)
     assert.ok(redirectComparison.navigationWarnings?.target.length)
+    const before=await pool.capture({...request,url:request.url+'/complete-before'})
+    const after=await pool.capture({...request,url:request.url+'/complete-after'})
+    assert.equal(before.manifest.domCaptureVersion,2)
+    assert.ok(before.nodes.length>10050)
+    assert.equal(new Set(before.nodes.map(n=>n.path)).size,before.nodes.length)
+    assert.equal(before.nodes.find(n=>n.tag==='html')?.attributes.lang,'before')
+    assert.equal(before.nodes.find(n=>n.tag==='meta')?.attributes.content,'before')
+    assert.equal(before.nodes.find(n=>n.tag==='body')?.attributes['data-body'],'before')
+    assert.equal(before.nodes.find(n=>n.attributes.id==='field')?.attributes['data-custom'],'x'.repeat(2500)+'before')
+    assert.equal(before.nodes.find(n=>n.attributes.id==='last')?.text,'t'.repeat(2500)+'before')
+    assert.ok(before.nodes.find(n=>n.attributes.id==='shadow-child')?.path.includes('::shadow'))
+    assert.ok(before.nodes.find(n=>n.attributes.id==='template-child')?.path.includes('::template'))
+    assert.ok(before.nodes.find(n=>n.attributes.id==='frame-child')?.path.includes('::frame'))
+    assert.equal(before.nodes.find(n=>n.attributes.id==='prototype')?.attributes['__proto__'],'before')
+    const dom=compareCaptures(before,after,0,false).dom
+    for(const field of ['@lang','@content','@data-body','@data-test','@data-script','@value','@placeholder','@data-custom','@aria-expanded','@disabled','@readonly','@data-template','@data-shadow','@cx','@data-frame','@data-last','@__proto__','@constructor','text'])assert.ok(dom.some(d=>d.field===field),'Missing '+field)
+    const masked=await pool.capture({...request,url:request.url+'/complete-before',rules:{maskSelectors:['#masked','#embedded'],ignoreAttributes:['data-custom']}})
+    assert.ok(!masked.nodes.some(n=>['masked','masked-child','embedded','frame-child'].includes(n.attributes.id)))
+    assert.ok(!Object.hasOwn(masked.nodes.find(n=>n.attributes.id==='field')!.attributes,'data-custom'))
+    console.log('Full DOM coverage: document, hidden nodes, 10,000+ elements, long values, templates, shadow DOM, iframe and exclusions')
     // A separate browser is not owned by this pool and must survive cancel.
     const unrelated=await launchCaptureServer('chromium')
     try{

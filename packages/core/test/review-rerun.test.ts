@@ -53,6 +53,7 @@ test('retained references must match original URL, browser, viewport and rules',
  const request=planProfile(profile)[0].reference
  const m:CaptureManifest={domCaptureVersion:2,id:'ref',requestedUrl:request.url,finalUrl:request.url,browser:request.browser,browserVersion:'test',capturedAt:'',viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}
  assert.doesNotThrow(()=>verifyReference(m,request))
+ assert.throws(()=>verifyReference({...m,domCaptureVersion:undefined},request),/legacy DOM capture/)
  assert.throws(()=>verifyReference({...m,requestedUrl:'https://other.test/'},request),/no longer matches/)
  assert.throws(()=>verifyReference({...m,viewport:{width:320,height:240}},request),/no longer matches/)
 })

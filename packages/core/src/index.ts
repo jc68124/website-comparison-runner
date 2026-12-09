@@ -43,7 +43,7 @@ export interface CaptureResult { manifest: CaptureManifest; screenshot: string; 
 
 export const DEFAULT_COLOUR_TOLERANCE=0
 export interface VisualDiff { firstChange?:{x:number;y:number}; changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
-export interface ComparisonResult { navigationWarnings?:NavigationWarnings;  referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
+export interface ComparisonResult { domCaptureVersion?:number;  navigationWarnings?:NavigationWarnings;  referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
 
