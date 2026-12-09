@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {defaultProfile,planProfile,type Profile} from '../src/profiles'
 import {normalizeCollection,parseCollections,serializeCollections,importCopies,convertToSharedPaths,convertToPairedUrls} from '../src/collection-config'
 const id='11111111-1111-4111-8111-111111111111'
-const paired:Profile={...defaultProfile,name:'Regression',mode:'urls',groups:[{reference:'https://a.test/a?x=1#top',targets:['https://b.test/a?x=1#top','https://c.test/a?x=1#top']},{reference:'https://a.test/b',targets:['https://c.test/b','https://b.test/b']}],parallelPages:6,browserPairs:[{reference:'chromium',target:'firefox'}],authentication:{reference:id,overrides:[{side:'reference',url:'https://a.test/b',profileId:null}]},rules:{maskSelectors:['.clock'],ignoreAttributes:[],steps:[{action:'fillSecret',selector:'#password',env:'WCR_SECRET_TEST'}]}}
+const paired:Profile={...defaultProfile,name:'Regression',mode:'urls',groups:[{reference:'https://a.test/a?x=1#top',targets:['https://b.test/a?x=1#top','https://c.test/a?x=1#top']},{reference:'https://a.test/b',targets:['https://c.test/b','https://b.test/b']}],parallelPages:6,browserPairs:[{reference:'chromium',target:'firefox'}],authentication:{reference:id,overrides:[{side:'reference',url:'https://a.test/b',profileId:null}]},rules:{maskSelectors:['.clock'],ignoreAttributes:[],textMode:'ignore-whitespace',steps:[{action:'fillSecret',selector:'#password',env:'WCR_SECRET_TEST'}]}}
 const requests=(p:Profile)=>planProfile(p).flatMap(c=>c.targets.map(t=>JSON.stringify([c.reference,t]))).sort()
 test('single CLI-compatible and array exports round-trip known configuration',()=>{
  const raw={...paired,cookies:[{value:'not-exported'}],storageState:{secret:'not-exported'}}

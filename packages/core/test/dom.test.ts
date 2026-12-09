@@ -39,3 +39,24 @@ test('different DOM capture versions cannot silently compare incomplete snapshot
  b.manifest.domCaptureVersion=2
  assert.throws(()=>compareDom(a,b),/Capture both pages again/)
 })
+
+test('text modes preserve raw evidence and all non-text differences',()=>{
+ const a=shot('https://a.test','  Hello\n world '),b=shot('https://a.test','Hello world')
+ a.manifest.domCaptureVersion=b.manifest.domCaptureVersion=2
+ a.nodes[0].attributes.text='old';b.nodes[0].attributes.text='new'
+ const compare=()=>compareDom(a,b)
+ assert.deepEqual(compare().map(d=>d.field),['text','@text'])
+ b.manifest.rules={maskSelectors:[],ignoreAttributes:[],textMode:'ignore-whitespace'}
+ assert.deepEqual(compare().map(d=>d.field),['@text'])
+ b.nodes[0].text='Hello there'
+ const change=compare().find(d=>d.field==='text')
+ assert.equal(change?.before,'  Hello\n world ')
+ assert.equal(change?.after,'Hello there')
+ b.nodes[0].text='Helloworld'
+ assert.ok(compare().some(d=>d.field==='text'))
+ b.manifest.rules.textMode='ignore-text'
+ assert.deepEqual(compare().map(d=>d.field),['@text'])
+ b.nodes[0].path='a:nth-child(2)'
+ assert.deepEqual(compare().map(d=>d.field),['position','@text'])
+ assert.equal(a.nodes[0].text,'  Hello\n world ')
+})
