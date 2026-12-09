@@ -1,5 +1,11 @@
 # website-comparison-runner
 
+## 0.12.0
+
+### Minor Changes
+
+- fbefb17: Distinguish DOM text, attribute, structural, style and layout differences, filter the inspector by category and optionally ignore whitespace formatting or text differences without reducing default capture coverage.
+
 ## 0.11.0
 
 ### Minor Changes
