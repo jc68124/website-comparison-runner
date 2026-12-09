@@ -28,11 +28,13 @@ export function compareImages(a:Buffer,b:Buffer,tolerance=DEFAULT_COLOUR_TOLERAN
   return {firstChange,mask:mask?PNG.sync.write(mask).toString('base64'):undefined,changedPixels,totalPixels:width*height,ratio:changedPixels/(width*height),width,height,diff:includeImages?PNG.sync.write(diff).toString('base64'):'',dimensionsChanged:first.width!==second.width||first.height!==second.height}
 }
 export function compareCaptures(a:CaptureResult,b:CaptureResult,tolerance:number,includeImages=true):ComparisonResult{
+  const dom=compareDom(a,b)
   const warnings:string[]=[]
+  if(!a.manifest.domCaptureVersion&&!b.manifest.domCaptureVersion)warnings.push('Legacy DOM snapshots contain only selected attributes and elements; recapture both pages for full coverage.')
   if((a.manifest.browser??'chromium')!==(b.manifest.browser??'chromium'))warnings.push('Different browsers are being compared; rendering differences may be browser-specific')
   else if(a.manifest.browserVersion!==b.manifest.browserVersion)warnings.push('Browser versions differ')
   if(JSON.stringify(a.manifest.viewport)!==JSON.stringify(b.manifest.viewport)||a.manifest.fullPage!==b.manifest.fullPage||JSON.stringify(a.manifest.rules)!==JSON.stringify(b.manifest.rules))warnings.push('Capture settings differ')
   const visual=compareImages(Buffer.from(a.screenshot,'base64'),Buffer.from(b.screenshot,'base64'),tolerance,includeImages)
   if(visual.dimensionsChanged)warnings.push('Screenshot dimensions differ')
-  return {referenceId:a.manifest.id,targetId:b.manifest.id,visual,dom:compareDom(a,b),warnings,navigationWarnings:navigationWarnings(a,b)}
+  return {referenceId:a.manifest.id,targetId:b.manifest.id,visual,dom,warnings,navigationWarnings:navigationWarnings(a,b)}
 }

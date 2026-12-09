@@ -1,3 +1,4 @@
+import {DOM_CAPTURE_VERSION} from './dom-capture'
 import {validateCaptureRequest,type CaptureRequest,type CaptureManifest} from './index'
 import {planProfile,type ComparisonCase,type CaseResult} from './profiles'
 import type {HistoryRecord} from './history'
@@ -28,6 +29,7 @@ export function planRerun(record:HistoryRecord,input:RerunRequest):RerunSettings
   return {plan:{sourceRunId:record.state.id,sourceIndices:[...input.indices],reuseReference:input.reuseReference,cases:[...cases.values()]},tolerance,concurrency:Math.min(8,Math.max(1,record.parallelPages??4)),name:'Rerun · '+record.name,matrix:record.state.browserMatrixEnabled??false}
 }
 export function verifyReference(manifest:CaptureManifest,request:CaptureRequest){
+  if(manifest.domCaptureVersion!==DOM_CAPTURE_VERSION)throw new Error('Saved reference uses legacy DOM capture. Choose fresh captures to compare every attribute.')
   const expected=validateCaptureRequest(request)
   if(manifest.authentication?.id!==expected.authProfileId||manifest.requestedUrl!==expected.url||(manifest.browser??'chromium')!==(expected.browser??'chromium')||manifest.viewport.width!==expected.viewport.width||manifest.viewport.height!==expected.viewport.height||manifest.fullPage!==expected.fullPage||JSON.stringify(manifest.rules)!==JSON.stringify(expected.rules))throw new Error('Saved reference no longer matches the original capture settings: '+expected.url)
 }

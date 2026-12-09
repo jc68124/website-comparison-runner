@@ -1,3 +1,4 @@
+import {captureDom,DOM_CAPTURE_VERSION} from './dom-capture'
 import {resolveAuth,type AuthResolver} from './auth'
 import type {Browser,BrowserContext} from 'playwright'
 import {describeNavigation,type DocumentResponse} from './navigation'
@@ -43,22 +44,16 @@ export async function captureInBrowser(input:CaptureRequest,browser:Browser,sign
     await page.evaluate(async () => { await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))]) })
     if(request.rules?.steps) await executeJourney(page,request.rules.steps,signal)
     if(request.rules?.readySelector)await page.locator(request.rules.readySelector).first().waitFor({state:'visible',timeout:15000})
-    await page.addStyleTag({content:'*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }'})
     const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))
     if (request.fullPage && (dimensions.width > 16000 || dimensions.height > 16000 || dimensions.width * dimensions.height > 32000000)) throw new Error('Full-page image is too large; use viewport capture')
-    const nodes = await page.evaluate(({rules,fullPage}) => Array.from(document.body.querySelectorAll('*')).filter(el => !['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName) && !rules?.maskSelectors.some(selector=>el.closest(selector))).slice(0,10000).map(el => {
-      const parts:string[] = []; let node:Element|null = el
-      while (node && node !== document.body) { const parent:Element|null = node.parentElement; parts.unshift(node.tagName.toLowerCase()+':nth-child('+(parent ? Array.from(parent.children).indexOf(node)+1 : 1)+')'); node = parent }
-      const rect = el.getBoundingClientRect(); const style = getComputedStyle(el)
-      return { path: parts.join(' > '), tag: el.tagName.toLowerCase(), text: Array.from(el.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent??'').join(' ').replace(/\s+/g,' ').trim().slice(0,2000), attributes: Object.fromEntries(Array.from(el.attributes).filter(a=>['id','class','role','href','src','type','name','required','disabled','aria-label','aria-hidden','alt','title'].includes(a.name)&&!rules?.ignoreAttributes.includes(a.name)).map(a=>[a.name,a.value.slice(0,2000)])), rect:{x:rect.x+(fullPage?window.scrollX:0),y:rect.y+(fullPage?window.scrollY:0),width:rect.width,height:rect.height}, styles: Object.fromEntries(['color','background-color','font-size','font-family','display','visibility','padding','margin','border'].map(k=>[k,style.getPropertyValue(k)])) }
-    }),{rules:request.rules,fullPage:request.fullPage})
-    const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.map(s=>page.locator(s)), timeout:30000 })
+    const nodes=await captureDom(page,request.rules,request.fullPage,signal)
+    const screenshot = await page.screenshot({ fullPage: request.fullPage, animations:'disabled', caret:'hide', mask:request.rules?.maskSelectors.flatMap(s=>page.frames().map(frame=>frame.locator(s))), style:'*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }', timeout:30000 })
     signal?.throwIfAborted()
     const finalUrl=page.url()
     const finalStatus=documents.at(-1)?.status??response.status()
     if(session&&(finalStatus===401||finalStatus===403||!session.config.origins.includes(new URL(finalUrl).origin)))throw new Error('Authenticated capture failed: access denied or redirected outside allowed origins. Refresh the session.')
     const navigationIssues=describeNavigation(request.url,finalUrl,documents.length?documents:[{url:response.url(),status:response.status()}],!!request.rules?.steps?.length)
-    return { manifest:{id:randomUUID(), requestedUrl:request.url,finalUrl,...(session?{authentication:session.use}:{}),httpStatus:finalStatus,navigationIssues,capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:finalStatus,warnings }
+    return { manifest:{id:randomUUID(),domCaptureVersion:DOM_CAPTURE_VERSION, requestedUrl:request.url,finalUrl,...(session?{authentication:session.use}:{}),httpStatus:finalStatus,navigationIssues,capturedAt:new Date().toISOString(),browser:request.browser??'chromium',browserVersion:browser.version(),viewport:request.viewport,fullPage:request.fullPage,rules:request.rules}, screenshot:screenshot.toString('base64'),nodes,status:finalStatus,warnings }
   } catch(error){
     if(signal?.aborted)throw error
     if(session)throw new Error('Authenticated capture failed. Check the session, page access and readiness settings.')

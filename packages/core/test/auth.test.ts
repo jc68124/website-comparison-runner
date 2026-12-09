@@ -43,7 +43,7 @@ test('collection defaults and exact URL overrides survive browser matrices',()=>
  assert.equal(cases.length,2)
  for(const c of cases){assert.equal(c.reference.authProfileId,id);assert.equal(c.targets[0].authProfileId,id2);assert.equal(c.targets[1].authProfileId,undefined)}
  const request=cases[0].reference
- const manifest:CaptureManifest={id:'snapshot',requestedUrl:request.url,finalUrl:request.url,capturedAt:'',browser:request.browser,browserVersion:'test',viewport:request.viewport,fullPage:request.fullPage,rules:request.rules,authentication:{id,revision:1}}
+ const manifest:CaptureManifest={domCaptureVersion:2,id:'snapshot',requestedUrl:request.url,finalUrl:request.url,capturedAt:'',browser:request.browser,browserVersion:'test',viewport:request.viewport,fullPage:request.fullPage,rules:request.rules,authentication:{id,revision:1}}
  assert.doesNotThrow(()=>verifyReference(manifest,request))
  assert.throws(()=>verifyReference({...manifest,authentication:{id:id2,revision:1}},request),/no longer matches/)
 })
