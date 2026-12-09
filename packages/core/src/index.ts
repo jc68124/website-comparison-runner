@@ -47,17 +47,19 @@ export interface ComparisonResult { domCaptureVersion?:number;  navigationWarnin
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
 
-export interface CaptureRules { maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string; steps?:JourneyStep[]; compareStyles?:boolean; compareLayout?:boolean; layoutTolerance?:number }
+export type DomTextMode='exact'|'ignore-whitespace'|'ignore-text'
+export interface CaptureRules { textMode?:DomTextMode; maskSelectors:string[]; ignoreAttributes:string[]; readySelector?:string; steps?:JourneyStep[]; compareStyles?:boolean; compareLayout?:boolean; layoutTolerance?:number }
 export function validateRules(value:unknown):CaptureRules|undefined{
   if(value===undefined)return undefined
   if(!value||typeof value!=='object')throw new Error('Invalid capture rules')
   const rules=value as Partial<CaptureRules>
   const list=(v:unknown)=>{if(!Array.isArray(v)||v.length>100||v.some(x=>typeof x!=='string'||x.length>500||!x.trim()))throw new Error('Invalid exclusion list');return v as string[]}
   if(rules.readySelector!==undefined&&(typeof rules.readySelector!=='string'||rules.readySelector.length>500))throw new Error('Invalid readiness selector')
+  if(rules.textMode!==undefined&&rules.textMode!=='exact'&&rules.textMode!=='ignore-whitespace'&&rules.textMode!=='ignore-text')throw new Error('Invalid DOM text comparison mode')
   if(rules.compareStyles!==undefined&&typeof rules.compareStyles!=='boolean')throw new Error('Invalid style option')
   if(rules.compareLayout!==undefined&&typeof rules.compareLayout!=='boolean')throw new Error('Invalid layout option')
   if(rules.layoutTolerance!==undefined&&(!Number.isFinite(rules.layoutTolerance)||rules.layoutTolerance<0||rules.layoutTolerance>100))throw new Error('Invalid layout tolerance')
-  return {maskSelectors:list(rules.maskSelectors),ignoreAttributes:list(rules.ignoreAttributes),readySelector:rules.readySelector, ... (rules.steps===undefined?{}:{steps:validateJourney(rules.steps)}),...(rules.compareStyles===undefined?{}:{compareStyles:rules.compareStyles}),...(rules.compareLayout===undefined?{}:{compareLayout:rules.compareLayout}),...(rules.layoutTolerance===undefined?{}:{layoutTolerance:rules.layoutTolerance})}
+  return {maskSelectors:list(rules.maskSelectors),ignoreAttributes:list(rules.ignoreAttributes),readySelector:rules.readySelector,...(rules.textMode===undefined?{}:{textMode:rules.textMode}), ... (rules.steps===undefined?{}:{steps:validateJourney(rules.steps)}),...(rules.compareStyles===undefined?{}:{compareStyles:rules.compareStyles}),...(rules.compareLayout===undefined?{}:{compareLayout:rules.compareLayout}),...(rules.layoutTolerance===undefined?{}:{layoutTolerance:rules.layoutTolerance})}
 }
 
 export type JourneyStep = { action:'click'|'wait'|'check'|'uncheck';selector:string } | {action:'fill'|'select'|'press';selector:string;value:string} | {action:'fillSecret';selector:string;env:string}
