@@ -52,6 +52,7 @@ export function ResultsReview({model,state,actions,onExport,canExport=true}:{mod
  const next=model.next()
  const remaining=count('unreviewed'),unexpected=count('unexpected')
  return <div className="space-y-2">
+ {items.some(i=>i.row.comparison&&!i.row.comparison.domCaptureVersion)&&<p className="text-xs text-amber-200">Legacy DOM evidence: recapture both pages to check every attribute.</p>}
  <div className="review-toolbar">
  <button type="button" className="btn btn-primary" disabled={!ready||!next} onClick={()=>next&&actions.onInspect(next.row)}>Start reviewing{remaining?' ('+remaining+')':''}</button>
  {state.status!=='running'&&!remaining&&items.length>0&&<span className="text-xs text-emerald-300">Review complete</span>}

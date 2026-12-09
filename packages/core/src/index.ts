@@ -9,6 +9,7 @@ import type { Profile, RunState } from './profiles'
 export interface Viewport { width: number; height: number }
 export interface CaptureRequest { authProfileId?:string;  browser?:BrowserId; url: string; viewport: Viewport; fullPage: boolean; rules?: CaptureRules }
 export interface CaptureManifest {
+  domCaptureVersion?:number
   id: string
   requestedUrl: string
   finalUrl: string
@@ -37,12 +38,12 @@ export function validateCaptureRequest(value: unknown): CaptureRequest {
   return { ...(input.browser===undefined?{}:{browser:validateBrowser(input.browser)}), url: url.href, ...(input.authProfileId===undefined?{}:{authProfileId:authId(input.authProfileId)}), viewport: { width: v.width, height: v.height }, fullPage: input.fullPage, rules: validateRules(input.rules) }
 }
 
-export interface DomNode { path: string; tag: string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
+export interface DomNode { path: string; tag: string; namespace?:string; text: string; attributes: Record<string,string>; rect: { x:number; y:number; width:number; height:number }; styles: Record<string,string> }
 export interface CaptureResult { manifest: CaptureManifest; screenshot: string; nodes: DomNode[]; status: number; warnings: string[] }
 
 export const DEFAULT_COLOUR_TOLERANCE=0
 export interface VisualDiff { firstChange?:{x:number;y:number}; changedPixels: number; totalPixels: number; ratio: number; width:number; height:number; diff: string; mask?:string; dimensionsChanged:boolean }
-export interface ComparisonResult { navigationWarnings?:NavigationWarnings;  referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
+export interface ComparisonResult { domCaptureVersion?:number;  navigationWarnings?:NavigationWarnings;  referenceId:string; targetId:string; visual:VisualDiff; dom:DomChange[]; warnings:string[] }
 
 export interface DomChange { kind:'added'|'removed'|'changed'; path:string; field:string; before?:string; after?:string; referencePath?:string; targetPath?:string }
 
