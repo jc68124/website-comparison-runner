@@ -57,6 +57,8 @@ async function main(){
     const after=await pool.capture({...request,url:request.url+'/complete-after'})
     assert.equal(before.manifest.domCaptureVersion,2)
     assert.ok(before.nodes.length>10050)
+    assert.equal(before.nodes.filter(n=>n.tag==='i').length,10050)
+    assert.equal(before.nodes.filter(n=>n.tag==='style').length,1)
     assert.equal(new Set(before.nodes.map(n=>n.path)).size,before.nodes.length)
     assert.equal(before.nodes.find(n=>n.tag==='html')?.attributes.lang,'before')
     assert.equal(before.nodes.find(n=>n.tag==='meta')?.attributes.content,'before')

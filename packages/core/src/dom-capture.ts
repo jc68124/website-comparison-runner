@@ -2,7 +2,7 @@ import type {Frame,Page} from 'playwright'
 import type {CaptureRules,DomNode} from './index'
 
 export const DOM_CAPTURE_VERSION=2
-interface SnapshotOptions {prefix:string;fullPage:boolean;offset:{x:number;y:number};maskSelectors:string[];ignoreAttributes:string[]}
+interface SnapshotOptions {prefix:string;offset:{x:number;y:number};maskSelectors:string[];ignoreAttributes:string[]}
 type BrowserNode=Omit<DomNode,'attributes'>&{attributes:[string,string][]}
 interface DocumentSnapshot {nodes:BrowserNode[];scroll:{x:number;y:number}}
 // Executed in the browser. Iterative traversal avoids stack overflows on deep
@@ -57,7 +57,7 @@ export async function captureDom(page:Page,rules:CaptureRules|undefined,fullPage
  const options={maskSelectors:rules?.maskSelectors??[],ignoreAttributes:rules?.ignoreAttributes??[]}
  async function visit(frame:Frame,prefix:string,offset:{x:number;y:number}){
   signal?.throwIfAborted()
-  const snapshot=await frame.evaluate(snapshotDocument,{...options,prefix,offset,fullPage})
+  const snapshot=await frame.evaluate(snapshotDocument,{...options,prefix,offset})
   if(frame===main&&fullPage)for(const node of snapshot.nodes){node.rect.x+=snapshot.scroll.x;node.rect.y+=snapshot.scroll.y}
   for(const node of snapshot.nodes)nodes.push({...node,attributes:Object.fromEntries(node.attributes)})
   visited.add(frame)
@@ -79,8 +79,13 @@ export async function captureDom(page:Page,rules:CaptureRules|undefined,fullPage
    await visit(child,ownerPath+' ::frame > ',{x:childOffset.x+location.x,y:childOffset.y+location.y})
   }
  }
- await visit(main,'',{x:0,y:0})
- signal?.throwIfAborted()
- if([...expected,...page.frames()].some(frame=>!visited.has(frame)&&!excluded.has(frame))||[...visited].some(frame=>frame.isDetached()))throw new Error('Page frames changed during DOM capture; retry with a readiness selector')
- return nodes
+ const changed=new Set<Frame>()
+ const noteChange=(frame:Frame)=>{changed.add(frame)}
+ page.on('framenavigated',noteChange);page.on('frameattached',noteChange);page.on('framedetached',noteChange)
+ try{
+  await visit(main,'',{x:0,y:0})
+  signal?.throwIfAborted()
+  if([...changed].some(frame=>!excluded.has(frame))||[...expected,...page.frames()].some(frame=>!visited.has(frame)&&!excluded.has(frame))||[...visited].some(frame=>frame.isDetached()))throw new Error('Page frames changed during DOM capture; retry with a readiness selector')
+  return nodes
+ }finally{page.off('framenavigated',noteChange);page.off('frameattached',noteChange);page.off('framedetached',noteChange)}
 }
