@@ -1,5 +1,15 @@
 # website-comparison-runner
 
+## 0.11.0
+
+### Minor Changes
+
+- 890de88: Capture every attribute and accessible document element without silent truncation, including head, hidden elements, open shadow roots, templates and iframe documents. Compare literal values and prevent mixing incomplete legacy snapshots with new full DOM captures.
+
+### Patch Changes
+
+- 2082d95: Force-terminate browser processes owned by a cancelled collection instead of waiting for graceful shutdown, retaining partial comparison history and leaving unrelated browsers alone.
+
 ## 0.10.1
 
 ### Patch Changes
